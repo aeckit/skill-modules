@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aeckit-skill-modules"
+version = "0.1.0"
+description = "Open-source engineering skill modules for aeckit-cli backed by aeclib."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [
+    { name = "Nguyen Ngo", email = "mnguyenngo@gmail.com" }
+]
+requires-python = ">=3.9"
+dependencies = [
+    "aeckit-cli>=0.1.0",
+    "aeclib>=0.3.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=7.0",
+]
+
+[project.urls]
+Homepage = "https://aeckit.com"
+Repository = "https://github.com/aeckit/skill-modules"
+Issues = "https://github.com/aeckit/skill-modules/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+aeckit_skill_modules = ["**/*.md", "**/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
