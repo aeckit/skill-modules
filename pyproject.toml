@@ -27,11 +27,14 @@ Homepage = "https://aeckit.com"
 Repository = "https://github.com/aeckit/skill-modules"
 Issues = "https://github.com/aeckit/skill-modules/issues"
 
+[project.entry-points."aeckit.modules"]
+wind-criteria = "wind_criteria.module:WindCriteriaModule"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-aeckit_skill_modules = ["**/*.md", "**/*.json"]
+"*" = ["*.md", "*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
