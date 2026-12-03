@@ -9,7 +9,7 @@ Use this skill when the user wants to establish or update **ASCE 7-22 Chapter 26
 
 ## Core Rules
 
-1. **Let `aeckit-cli` own state and `aeclib` own calculations.** Never compute wind factors manually or edit `project.json["_modules"]` directly — always drive the module through `aeckit module wind-criteria`.
+1. **Let `aeckit-cli` own state and `aeclib` own calculations.** Never compute wind factors manually or edit `reports/wind_criteria.json` directly — always drive the module through `aeckit module wind-criteria`.
 2. **Never silently guess blocking site inputs.** Always obtain `location`, `basic_wind_speed_mph` (from the user, project documents, or ASCE Hazard Tool / local AHJ), and `exposure_category` explicitly.
 3. **Batch confirmable defaults cleanly.** Present all `blocking_questions` and `confirmable_defaults` from the CLI output in plain English so the human can answer and confirm defaults in a single turn.
 4. **Tag provenance accurately.** Pass `--source user_input` for user-provided facts, `--source user_confirmed` when the user confirms defaults, and `--source doc_extracted` when extracting values from drawings or reports.
