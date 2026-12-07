@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import json
+import os
+import re
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.error import URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 from aeckit.runtime import (
     ComputeResult,
     FieldSpec,
     ProvenanceField,
+    ResolverResult,
     SkillModule,
     StepSpec,
     TraceEntry,
@@ -19,30 +26,113 @@ from aeclib.us.structural.wind import (
     ExposureCategory,
     RiskCategory,
     build_wind_criteria,
+    get_exposure_category,
+    get_kzt,
 )
+
+Geocoder = Callable[[str], Optional[Tuple[float, float]]]
+
+VERIFICATION_APP_URL = "https://aeclib.github.io/wind-criteria-tools/"
+_LAT_LON_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$")
+
+
+def parse_lat_lon(raw: str) -> Optional[Tuple[float, float]]:
+    """Parse a direct 'lat, lon' coordinate string, returning (lat, lon) or None."""
+    match = _LAT_LON_RE.match(raw)
+    if not match:
+        return None
+    lat = float(match.group(1))
+    lon = float(match.group(2))
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return None
+    return lat, lon
+
+
+def geocode_address(address: str, timeout_s: float = 4.0) -> Optional[Tuple[float, float]]:
+    """
+    Resolve a street address to (lat, lon) using Photon with OpenStreetMap Nominatim fallback.
+
+    Returns None gracefully if offline, disabled via AECKIT_DISABLE_GEOCODER=1, or no match is found.
+    """
+    if os.environ.get("AECKIT_DISABLE_GEOCODER") == "1":
+        return None
+
+    headers = {"User-Agent": "aeckit-skill-modules/0.1.0", "Accept": "application/json"}
+
+    # Primary: Photon
+    try:
+        qs = urlencode({"q": address, "limit": "1"})
+        req = Request(f"https://photon.komoot.io/api/?{qs}", headers=headers)
+        with urlopen(req, timeout=timeout_s) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        features = payload.get("features") or []
+        if features:
+            lon, lat = features[0]["geometry"]["coordinates"]
+            return float(lat), float(lon)
+    except (URLError, TimeoutError, OSError, ValueError, KeyError, TypeError):
+        pass
+
+    # Fallback: OpenStreetMap Nominatim
+    try:
+        qs = urlencode({"q": address, "format": "json", "limit": "1"})
+        req = Request(f"https://nominatim.openstreetmap.org/search?{qs}", headers=headers)
+        with urlopen(req, timeout=timeout_s) as resp:
+            results = json.loads(resp.read().decode("utf-8"))
+        if results:
+            return float(results[0]["lat"]), float(results[0]["lon"])
+    except (URLError, TimeoutError, OSError, ValueError, KeyError, TypeError):
+        pass
+
+    return None
+
+
+def build_verification_map_url(lat: float, lon: float, location: str = "") -> str:
+    """Build a shareable wind-criteria-tools verification URL for the given coordinates."""
+    params: Dict[str, str] = {"lat": f"{lat:.6f}", "lon": f"{lon:.6f}"}
+    if location:
+        params["q"] = location
+    return f"{VERIFICATION_APP_URL}?{urlencode(params)}"
 
 
 class WindCriteriaModule(SkillModule):
     """
     TurboTax-style skill module orchestrating ASCE 7-22 Chapter 26 wind criteria functions in aeclib.
 
-    Contains only step ordering, user prompts, and branching; all building-code math,
-    defaults, and validation live in aeclib.
+    Automatically resolves K_zt and Exposure Category via aeclib's coordinate lookup grids when the
+    project location falls inside a supported regional boundary (e.g., Honolulu County / Oahu),
+    falling back seamlessly to guided manual inputs elsewhere.
     """
 
     name = "wind-criteria"
-    version = "0.1.0"
+    version = "0.2.0"
     standard = "ASCE 7-22 Chapter 26"
     description = "Collect and validate site wind design criteria using aeclib."
     ssot_key = "wind_criteria"
     skill_path = Path(__file__).parent / "SKILL.md"
+
+    def __init__(self, geocoder: Optional[Geocoder] = None) -> None:
+        self.geocoder: Geocoder = geocoder if geocoder is not None else geocode_address
 
     def fields(self) -> List[FieldSpec]:
         return [
             FieldSpec(
                 name="location",
                 field_type="string",
-                prompt="Project location (city/state or address)",
+                prompt="Project location (street address, city/state, or 'lat, lon')",
+            ),
+            FieldSpec(
+                name="latitude",
+                field_type="float",
+                prompt="Site latitude (WGS84 decimal degrees)",
+                min_value=-90.0,
+                max_value=90.0,
+            ),
+            FieldSpec(
+                name="longitude",
+                field_type="float",
+                prompt="Site longitude (WGS84 decimal degrees)",
+                min_value=-180.0,
+                max_value=180.0,
             ),
             FieldSpec(
                 name="basic_wind_speed_mph",
@@ -100,19 +190,27 @@ class WindCriteriaModule(SkillModule):
     def steps(self) -> List[StepSpec]:
         return [
             StepSpec(
-                id="site_and_wind_speed",
-                title="Site Location, Basic Wind Speed & Risk Category",
-                inputs=["location", "basic_wind_speed_mph", "risk_category"],
+                id="site_location",
+                title="Site Location & Coordinate Criteria Lookup",
+                inputs=["location"],
+                resolver=self._resolve_site_location,
+            ),
+            StepSpec(
+                id="wind_speed_and_risk",
+                title="Basic Wind Speed & Risk Category",
+                inputs=["basic_wind_speed_mph", "risk_category"],
             ),
             StepSpec(
                 id="exposure",
                 title="Exposure Category",
                 inputs=["exposure_category"],
+                depends_on=["site_location"],
             ),
             StepSpec(
                 id="topography",
                 title="Topographic Screening",
                 inputs=["isolated_hill_or_escarpment"],
+                depends_on=["site_location"],
             ),
             StepSpec(
                 id="topography_factor",
@@ -140,10 +238,96 @@ class WindCriteriaModule(SkillModule):
             ),
         ]
 
+    def _resolve_site_location(self, state: Dict[str, Any]) -> ResolverResult:
+        location = str(state["location"])
+        coords: Optional[Tuple[float, float]] = None
+
+        if state.get("latitude") is not None and state.get("longitude") is not None:
+            coords = (float(state["latitude"]), float(state["longitude"]))
+        else:
+            coords = parse_lat_lon(location)
+            if coords is None:
+                coords = self.geocoder(location)
+
+        if coords is None:
+            return ResolverResult()
+
+        lat, lon = coords
+        resolved_fields: Dict[str, ProvenanceField] = {
+            "latitude": ProvenanceField(round(lat, 6), "lookup_cached", ref="geocoded"),
+            "longitude": ProvenanceField(round(lon, 6), "lookup_cached", ref="geocoded"),
+        }
+        trace_entries: List[TraceEntry] = []
+
+        kzt_val = get_kzt(lat, lon)
+        exp_val = get_exposure_category(lat, lon)
+        map_url = build_verification_map_url(lat, lon, location)
+
+        if kzt_val is not None:
+            note = (
+                "Sheltered valley contour (< 1.0); confirm local code cycle vs. Appendix W effective V maps"
+                if kzt_val < 1.0
+                else f"Verify map exhibit: {map_url}"
+            )
+            resolved_fields["k_zt"] = ProvenanceField(
+                value=kzt_val,
+                source="lookup_cached",
+                ref="aeclib.us.structural.wind.get_kzt",
+                notes=note,
+            )
+            resolved_fields["isolated_hill_or_escarpment"] = ProvenanceField(
+                value=bool(kzt_val != 1.0),
+                source="lookup_cached",
+                ref="aeclib.us.structural.wind.get_kzt",
+            )
+            trace_entries.append(
+                TraceEntry(
+                    step="site_location",
+                    parameter="k_zt",
+                    value=kzt_val,
+                    code_ref="aeclib.us.structural.wind.get_kzt",
+                    source="lookup_cached",
+                    note=note,
+                )
+            )
+
+        if exp_val is not None:
+            resolved_fields["exposure_category"] = ProvenanceField(
+                value=exp_val.value,
+                source="lookup_cached",
+                ref="aeclib.us.structural.wind.get_exposure_category",
+                notes=f"Verify map exhibit: {map_url}",
+            )
+            trace_entries.append(
+                TraceEntry(
+                    step="site_location",
+                    parameter="exposure_category",
+                    value=exp_val.value,
+                    code_ref="aeclib.us.structural.wind.get_exposure_category",
+                    source="lookup_cached",
+                    note=f"Verify map exhibit: {map_url}",
+                )
+            )
+
+        if kzt_val is not None or exp_val is not None:
+            resolved_fields["verification_map_url"] = ProvenanceField(
+                value=map_url,
+                source="lookup_cached",
+                ref="wind-criteria-tools",
+            )
+
+        return ResolverResult(fields=resolved_fields, trace=trace_entries)
+
     def _compute_criteria(self, state: Dict[str, Any]) -> ComputeResult:
         use_conservative_ke = bool(state["use_conservative_ke"])
         elevation_ft = None if use_conservative_ke else float(state["site_elevation_ft"])
-        k_zt = float(state["k_zt"]) if state.get("isolated_hill_or_escarpment") else None
+
+        has_grid_kzt = (
+            state.get("latitude") is not None
+            and state.get("longitude") is not None
+            and get_kzt(float(state["latitude"]), float(state["longitude"])) is not None
+        )
+        k_zt = float(state["k_zt"]) if (state.get("isolated_hill_or_escarpment") or has_grid_kzt) else None
 
         # Delegate all building-code defaults, bounds, and factor calculations to aeclib
         criteria = build_wind_criteria(
@@ -154,6 +338,7 @@ class WindCriteriaModule(SkillModule):
             elevation_ft=elevation_ft,
             conservative_ke=use_conservative_ke,
             k_zt=k_zt,
+            allow_topographic_sheltering=has_grid_kzt,
         )
 
         outputs: Dict[str, Any] = {
@@ -161,6 +346,11 @@ class WindCriteriaModule(SkillModule):
             "location": state["location"],
             **criteria,
         }
+        if state.get("latitude") is not None and state.get("longitude") is not None:
+            outputs["latitude"] = float(state["latitude"])
+            outputs["longitude"] = float(state["longitude"])
+        if state.get("verification_map_url"):
+            outputs["verification_map_url"] = state["verification_map_url"]
 
         derived_fields: Dict[str, ProvenanceField] = {
             "k_d": ProvenanceField(criteria["k_d"], "derived", ref="aeclib.us.structural.wind.get_kd"),
@@ -168,7 +358,7 @@ class WindCriteriaModule(SkillModule):
             "gc_pi_pos": ProvenanceField(criteria["gc_pi_pos"], "derived", ref="aeclib.us.structural.wind.get_gcpi"),
             "gc_pi_neg": ProvenanceField(criteria["gc_pi_neg"], "derived", ref="aeclib.us.structural.wind.get_gcpi"),
         }
-        if not state.get("isolated_hill_or_escarpment"):
+        if not state.get("isolated_hill_or_escarpment") and not has_grid_kzt:
             derived_fields["k_zt"] = ProvenanceField(
                 criteria["k_zt"], "derived", ref="aeclib.us.structural.wind.DEFAULT_K_ZT"
             )
@@ -190,7 +380,9 @@ class WindCriteriaModule(SkillModule):
                 step="finalize_criteria",
                 parameter="k_zt",
                 value=criteria["k_zt"],
-                code_ref="aeclib.us.structural.wind.build_wind_criteria",
+                code_ref="aeclib.us.structural.wind.get_kzt"
+                if has_grid_kzt
+                else "aeclib.us.structural.wind.build_wind_criteria",
             ),
             TraceEntry(
                 step="finalize_criteria",
