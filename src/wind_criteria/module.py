@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import ssl
+import subprocess
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.error import URLError
@@ -48,6 +51,45 @@ def parse_lat_lon(raw: str) -> Optional[Tuple[float, float]]:
     return lat, lon
 
 
+def _build_ssl_context() -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    try:
+        import certifi  # type: ignore[import-untyped]
+
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception:
+        pass
+    return ctx
+
+
+def _http_get_json(url: str, headers: Dict[str, str], timeout_s: float = 4.0) -> Optional[Any]:
+    try:
+        req = Request(url, headers=headers)
+        with urlopen(req, timeout=timeout_s, context=_build_ssl_context()) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except URLError as exc:
+        if not isinstance(getattr(exc, "reason", None), ssl.SSLError):
+            return None
+    except (TimeoutError, OSError, ValueError):
+        return None
+
+    curl_bin = shutil.which("curl")
+    if not curl_bin:
+        return None
+
+    cmd = [curl_bin, "-fsSL", "--max-time", str(timeout_s)]
+    for k, v in headers.items():
+        cmd.extend(["-H", f"{k}: {v}"])
+    cmd.append(url)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s + 2.0, check=False)
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return None
+        return json.loads(proc.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def geocode_address(address: str, timeout_s: float = 4.0) -> Optional[Tuple[float, float]]:
     """
     Resolve a street address to (lat, lon) using Photon with OpenStreetMap Nominatim fallback.
@@ -62,25 +104,23 @@ def geocode_address(address: str, timeout_s: float = 4.0) -> Optional[Tuple[floa
     # Primary: Photon
     try:
         qs = urlencode({"q": address, "limit": "1"})
-        req = Request(f"https://photon.komoot.io/api/?{qs}", headers=headers)
-        with urlopen(req, timeout=timeout_s) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        features = payload.get("features") or []
+        payload = _http_get_json(f"https://photon.komoot.io/api/?{qs}", headers=headers, timeout_s=timeout_s)
+        features = payload.get("features") if isinstance(payload, dict) else None
         if features:
             lon, lat = features[0]["geometry"]["coordinates"]
             return float(lat), float(lon)
-    except (URLError, TimeoutError, OSError, ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, IndexError):
         pass
 
     # Fallback: OpenStreetMap Nominatim
     try:
         qs = urlencode({"q": address, "format": "json", "limit": "1"})
-        req = Request(f"https://nominatim.openstreetmap.org/search?{qs}", headers=headers)
-        with urlopen(req, timeout=timeout_s) as resp:
-            results = json.loads(resp.read().decode("utf-8"))
-        if results:
+        results = _http_get_json(
+            f"https://nominatim.openstreetmap.org/search?{qs}", headers=headers, timeout_s=timeout_s
+        )
+        if isinstance(results, list) and results:
             return float(results[0]["lat"]), float(results[0]["lon"])
-    except (URLError, TimeoutError, OSError, ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, IndexError):
         pass
 
     return None

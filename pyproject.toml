@@ -28,6 +28,7 @@ Repository = "https://github.com/aeckit/skill-modules"
 Issues = "https://github.com/aeckit/skill-modules/issues"
 
 [project.entry-points."aeckit.modules"]
+design-criteria = "design_criteria.module:DesignCriteriaModule"
 wind-criteria = "wind_criteria.module:WindCriteriaModule"
 
 [tool.setuptools.packages.find]
