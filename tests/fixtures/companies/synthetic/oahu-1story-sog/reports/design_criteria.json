@@ -1,0 +1,742 @@
+{
+  "timestamp": "2026-01-01T00:00:00",
+  "project_id": "oahu-1story-sog",
+  "module": "design-criteria",
+  "version": "0.2.0",
+  "status": "COMPLETE",
+  "fields": {
+    "location": {
+      "value": "100 Sample Kalihi St, Honolulu, HI 96817",
+      "source": "user_confirmed",
+      "ref": "",
+      "notes": ""
+    },
+    "building_type": {
+      "value": "single_family_dwelling",
+      "source": "user_confirmed",
+      "ref": "ASCE 7-22 Table 1.5-1 / IBC Table 1607.1",
+      "notes": ""
+    },
+    "has_geotech_report": {
+      "value": false,
+      "source": "user_confirmed",
+      "ref": "ASCE 7-22 Section 11.4.3",
+      "notes": ""
+    },
+    "lfrs_type": {
+      "value": "wood_shear",
+      "source": "user_confirmed",
+      "ref": "ASCE 7-22 Table 12.2-1",
+      "notes": ""
+    },
+    "oahu_wind_method": {
+      "value": "effective_wind_speed",
+      "source": "user_confirmed",
+      "ref": "ROH Ch. 16 / ASCE 7-22 Ch. 26",
+      "notes": ""
+    },
+    "openings_protected_windborne_debris": {
+      "value": true,
+      "source": "user_confirmed",
+      "ref": "ASCE 7-22 Section 26.12.3 / IRC R301.2.1.2",
+      "notes": ""
+    },
+    "use_conservative_ke": {
+      "value": true,
+      "source": "user_confirmed",
+      "ref": "ASCE 7-22 Table 26.9-1",
+      "notes": ""
+    },
+    "roof_covering": {
+      "value": "standing_seam_metal",
+      "source": "user_confirmed",
+      "ref": "IRC 2024 Sec. R301.4 / ASCE 7-22 Table C3.1-1a",
+      "notes": ""
+    },
+    "roof_framing": {
+      "value": "prefab_trusses_with_ceiling",
+      "source": "user_confirmed",
+      "ref": "IRC 2024 Sec. R301.4 / Ch. 8",
+      "notes": ""
+    },
+    "has_solar_pv": {
+      "value": true,
+      "source": "user_confirmed",
+      "ref": "IRC 2024 Sec. R301.4 / ASCE 7-22 Sec. 3.1.1",
+      "notes": ""
+    },
+    "exterior_wall_construction": {
+      "value": "wood_frame_siding_or_efs",
+      "source": "user_confirmed",
+      "ref": "IRC 2024 Sec. R301.4 / ASCE 7-22 Table C3.1-1a",
+      "notes": ""
+    },
+    "attic_type": {
+      "value": "uninhabitable_no_storage",
+      "source": "user_confirmed",
+      "ref": "IBC 2024 Table 1607.1",
+      "notes": ""
+    },
+    "has_elevated_floors": {
+      "value": false,
+      "source": "user_confirmed",
+      "ref": "",
+      "notes": ""
+    },
+    "has_garage": {
+      "value": true,
+      "source": "user_confirmed",
+      "ref": "IBC 2024 Table 1607.1",
+      "notes": ""
+    },
+    "risk_category": {
+      "value": "II",
+      "source": "derived",
+      "ref": "ASCE 7-22 Table 1.5-1",
+      "notes": "Derived from building_type=single_family_dwelling (One- or two-family dwelling (IRC/IBC R-3))"
+    },
+    "roof_live_use": {
+      "value": "roofs_ordinary_flat_pitched_curved",
+      "source": "derived",
+      "ref": "IBC 2024 Table 1607.1",
+      "notes": ""
+    },
+    "floor_live_use": {
+      "value": "residential_other_areas",
+      "source": "derived",
+      "ref": "IBC 2024 Table 1607.1",
+      "notes": ""
+    },
+    "latitude": {
+      "value": 21.33162,
+      "source": "lookup_cached",
+      "ref": "geocoded",
+      "notes": ""
+    },
+    "longitude": {
+      "value": -157.87052,
+      "source": "lookup_cached",
+      "ref": "geocoded",
+      "notes": ""
+    },
+    "in_oahu_grid": {
+      "value": true,
+      "source": "lookup_cached",
+      "ref": "aeclib.us.structural.wind",
+      "notes": ""
+    },
+    "has_oahu_wind_speed_grid": {
+      "value": true,
+      "source": "lookup_cached",
+      "ref": "aeclib.us.structural.wind.get_basic_wind_speed",
+      "notes": ""
+    },
+    "grid_k_zt": {
+      "value": 1.34,
+      "source": "lookup_cached",
+      "ref": "aeclib.us.structural.wind.get_kzt",
+      "notes": ""
+    },
+    "grid_v_eff_mph": {
+      "value": 141.0,
+      "source": "lookup_cached",
+      "ref": "aeclib.us.structural.wind.get_basic_wind_speed",
+      "notes": ""
+    },
+    "exposure_category": {
+      "value": "B",
+      "source": "lookup_cached",
+      "ref": "aeclib.us.structural.wind.get_exposure_category",
+      "notes": "Verify map exhibit: https://aeclib.github.io/wind-criteria-tools/?lat=21.331620&lon=-157.870520&q=100+Sample+Kalihi+St%2C+Honolulu%2C+HI+96817"
+    },
+    "verification_map_url": {
+      "value": "https://aeclib.github.io/wind-criteria-tools/?lat=21.331620&lon=-157.870520&q=100+Sample+Kalihi+St%2C+Honolulu%2C+HI+96817",
+      "source": "lookup_cached",
+      "ref": "wind-criteria-tools",
+      "notes": ""
+    },
+    "site_class": {
+      "value": "DEFAULT",
+      "source": "derived",
+      "ref": "ASCE 7-22 Section 11.4.3",
+      "notes": "No geotechnical report provided; defaulting to ASCE 7-22 DEFAULT site class."
+    },
+    "s_s": {
+      "value": 0.54,
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "s_1": {
+      "value": 0.15,
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "s_ms": {
+      "value": 0.75,
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "s_m1": {
+      "value": 0.43,
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "s_ds": {
+      "value": 0.5,
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "s_d1": {
+      "value": 0.28,
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "t_l_sec": {
+      "value": 4.0,
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "pga_m": {
+      "value": 0.35,
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "usgs_sdc": {
+      "value": "D",
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "usgs_request_url": {
+      "value": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic",
+      "source": "lookup_cached",
+      "ref": "usgs.building_codes.asce7_22",
+      "notes": ""
+    },
+    "sdc": {
+      "value": "D",
+      "source": "derived",
+      "ref": "aeclib.us.structural.seismic.get_seismic_design_category",
+      "notes": "SDS -> D, SD1 -> D"
+    },
+    "basic_wind_speed_mph": {
+      "value": 141.0,
+      "source": "lookup_cached",
+      "ref": "aeclib.us.structural.wind.get_basic_wind_speed",
+      "notes": "Honolulu Risk Category II effective wind speed map (topography embedded); verify: https://aeclib.github.io/wind-criteria-tools/?lat=21.331620&lon=-157.870520&q=100+Sample+Kalihi+St%2C+Honolulu%2C+HI+96817"
+    },
+    "k_zt": {
+      "value": 1.0,
+      "source": "derived",
+      "ref": "ROH Ch. 16 Effective Wind Speed Map",
+      "notes": "Set to 1.0 because topography is embedded in Honolulu V_eff (141.0 mph); standalone Oahu K_zt contour is 1.34."
+    },
+    "isolated_hill_or_escarpment": {
+      "value": false,
+      "source": "derived",
+      "ref": "ROH Ch. 16 Effective Wind Speed Map",
+      "notes": "Topographic speedup captured in V_eff."
+    },
+    "enclosure_classification": {
+      "value": "enclosed",
+      "source": "derived",
+      "ref": "ASCE 7-22 Section 26.12.3",
+      "notes": "Glazed openings protected per ASCE 7-22 Sec. 26.12.3 / IRC R301.2.1.2."
+    },
+    "roof_dead_load_psf": {
+      "value": 18.0,
+      "source": "derived",
+      "ref": "aeclib.us.structural.dead_loads.calc_roof_dead_load",
+      "notes": "standing_seam_metal (2.0) + prefab_trusses_with_ceiling (13.0) + solar_pv (3.0) [IRC 2024 Sec. R301.4; ASCE 7-22 Table C3.1-1a (Metal roof deck/covering); IRC 2024 Sec. R301.4 / Ch. 8; ASCE 7-22 Table C3.1-1a (Ceilings & Roof Framing); IRC 2024 Sec. R301.4 / ASCE 7-22 Sec. 3.1.1 (Fixed service equipment: solar PV)]"
+    },
+    "exterior_wall_dead_load_psf": {
+      "value": 12.0,
+      "source": "derived",
+      "ref": "aeclib.us.structural.dead_loads.calc_wall_dead_load",
+      "notes": "wood_frame_siding_or_efs [IRC 2024 Sec. R301.4 / Ch. 6; ASCE 7-22 Table C3.1-1a (Exterior stud walls w/ siding)]"
+    },
+    "k_d": {
+      "value": 0.85,
+      "source": "derived",
+      "ref": "aeclib.us.structural.wind.get_kd",
+      "notes": ""
+    },
+    "k_e": {
+      "value": 1.0,
+      "source": "derived",
+      "ref": "aeclib.us.structural.wind.calc_ke",
+      "notes": ""
+    },
+    "gc_pi_pos": {
+      "value": 0.18,
+      "source": "derived",
+      "ref": "aeclib.us.structural.wind.get_gcpi",
+      "notes": ""
+    },
+    "gc_pi_neg": {
+      "value": -0.18,
+      "source": "derived",
+      "ref": "aeclib.us.structural.wind.get_gcpi",
+      "notes": ""
+    },
+    "seismic_importance_factor_ie": {
+      "value": 1.0,
+      "source": "derived",
+      "ref": "aeclib.us.structural.seismic.get_seismic_importance_factor",
+      "notes": ""
+    },
+    "roof_live_load_psf": {
+      "value": 20.0,
+      "source": "derived",
+      "ref": "aeclib.us.structural.live_loads.get_minimum_live_load",
+      "notes": ""
+    },
+    "attic_live_load_psf": {
+      "value": 10.0,
+      "source": "derived",
+      "ref": "aeclib.us.structural.live_loads.get_minimum_live_load",
+      "notes": ""
+    },
+    "r_factor": {
+      "value": 6.5,
+      "source": "derived",
+      "ref": "aeclib.us.structural.seismic.LFRS_PARAMETERS",
+      "notes": ""
+    },
+    "garage_live_load_psf": {
+      "value": 40.0,
+      "source": "derived",
+      "ref": "aeclib.us.structural.live_loads.get_minimum_live_load",
+      "notes": ""
+    }
+  },
+  "produced_by": {
+    "risk_category": "building_profile",
+    "roof_live_use": "building_profile",
+    "floor_live_use": "building_profile",
+    "latitude": "building_profile",
+    "longitude": "building_profile",
+    "in_oahu_grid": "building_profile",
+    "has_oahu_wind_speed_grid": "building_profile",
+    "grid_k_zt": "building_profile",
+    "grid_v_eff_mph": "building_profile",
+    "exposure_category": "building_profile",
+    "verification_map_url": "building_profile",
+    "site_class": "geotech_screening",
+    "s_s": "seismic_lookup",
+    "s_1": "seismic_lookup",
+    "s_ms": "seismic_lookup",
+    "s_m1": "seismic_lookup",
+    "s_ds": "seismic_lookup",
+    "s_d1": "seismic_lookup",
+    "t_l_sec": "seismic_lookup",
+    "pga_m": "seismic_lookup",
+    "usgs_sdc": "seismic_lookup",
+    "usgs_request_url": "seismic_lookup",
+    "sdc": "seismic_classify_sdc",
+    "basic_wind_speed_mph": "oahu_wind_method",
+    "k_zt": "oahu_wind_method",
+    "isolated_hill_or_escarpment": "oahu_wind_method",
+    "enclosure_classification": "wind_opening_protection",
+    "roof_dead_load_psf": "gravity_assemblies",
+    "exterior_wall_dead_load_psf": "gravity_assemblies",
+    "k_d": "finalize_design_criteria",
+    "k_e": "finalize_design_criteria",
+    "gc_pi_pos": "finalize_design_criteria",
+    "gc_pi_neg": "finalize_design_criteria",
+    "seismic_importance_factor_ie": "finalize_design_criteria",
+    "roof_live_load_psf": "finalize_design_criteria",
+    "attic_live_load_psf": "finalize_design_criteria",
+    "r_factor": "finalize_design_criteria",
+    "garage_live_load_psf": "finalize_design_criteria"
+  },
+  "resolved_steps": [
+    "building_profile",
+    "geotech_screening",
+    "seismic_lookup",
+    "seismic_classify_sdc",
+    "oahu_wind_method",
+    "wind_opening_protection",
+    "gravity_assemblies"
+  ],
+  "trace": [
+    {
+      "step": "building_profile",
+      "parameter": "risk_category",
+      "value": "II",
+      "code_ref": "ASCE 7-22 Table 1.5-1",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": "building_type=single_family_dwelling"
+    },
+    {
+      "step": "building_profile",
+      "parameter": "exposure_category",
+      "value": "B",
+      "code_ref": "aeclib.us.structural.wind.get_exposure_category",
+      "equation": "",
+      "unit": "",
+      "source": "lookup_cached",
+      "note": "Verify map exhibit: https://aeclib.github.io/wind-criteria-tools/?lat=21.331620&lon=-157.870520&q=100+Sample+Kalihi+St%2C+Honolulu%2C+HI+96817"
+    },
+    {
+      "step": "geotech_screening",
+      "parameter": "site_class",
+      "value": "DEFAULT",
+      "code_ref": "ASCE 7-22 Section 11.4.3",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": "No geotechnical report provided"
+    },
+    {
+      "step": "seismic_lookup",
+      "parameter": "s_s",
+      "value": 0.54,
+      "code_ref": "usgs.building_codes.asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "lookup_cached",
+      "note": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    {
+      "step": "seismic_lookup",
+      "parameter": "s_1",
+      "value": 0.15,
+      "code_ref": "usgs.building_codes.asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "lookup_cached",
+      "note": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    {
+      "step": "seismic_lookup",
+      "parameter": "s_ms",
+      "value": 0.75,
+      "code_ref": "usgs.building_codes.asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "lookup_cached",
+      "note": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    {
+      "step": "seismic_lookup",
+      "parameter": "s_m1",
+      "value": 0.43,
+      "code_ref": "usgs.building_codes.asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "lookup_cached",
+      "note": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    {
+      "step": "seismic_lookup",
+      "parameter": "s_ds",
+      "value": 0.5,
+      "code_ref": "usgs.building_codes.asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "lookup_cached",
+      "note": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    {
+      "step": "seismic_lookup",
+      "parameter": "s_d1",
+      "value": 0.28,
+      "code_ref": "usgs.building_codes.asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "lookup_cached",
+      "note": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    {
+      "step": "seismic_lookup",
+      "parameter": "t_l_sec",
+      "value": 4.0,
+      "code_ref": "usgs.building_codes.asce7_22",
+      "equation": "",
+      "unit": "s",
+      "source": "lookup_cached",
+      "note": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    {
+      "step": "seismic_lookup",
+      "parameter": "pga_m",
+      "value": 0.35,
+      "code_ref": "usgs.building_codes.asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "lookup_cached",
+      "note": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    {
+      "step": "seismic_classify_sdc",
+      "parameter": "sdc",
+      "value": "D",
+      "code_ref": "aeclib.us.structural.seismic.get_seismic_design_category",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": "SDS -> D, SD1 -> D"
+    },
+    {
+      "step": "oahu_wind_method",
+      "parameter": "basic_wind_speed_mph",
+      "value": 141.0,
+      "code_ref": "aeclib.us.structural.wind.get_basic_wind_speed",
+      "equation": "",
+      "unit": "mph",
+      "source": "lookup_cached",
+      "note": "Honolulu Risk Category II effective wind speed map (topography embedded); verify: https://aeclib.github.io/wind-criteria-tools/?lat=21.331620&lon=-157.870520&q=100+Sample+Kalihi+St%2C+Honolulu%2C+HI+96817"
+    },
+    {
+      "step": "oahu_wind_method",
+      "parameter": "k_zt",
+      "value": 1.0,
+      "code_ref": "ROH Ch. 16 Effective Wind Speed Map",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": "Set to 1.0 because topography is embedded in Honolulu V_eff (141.0 mph); standalone Oahu K_zt contour is 1.34."
+    },
+    {
+      "step": "wind_opening_protection",
+      "parameter": "enclosure_classification",
+      "value": "enclosed",
+      "code_ref": "ASCE 7-22 Section 26.12.3",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": "Glazed openings protected per ASCE 7-22 Sec. 26.12.3 / IRC R301.2.1.2."
+    },
+    {
+      "step": "gravity_assemblies",
+      "parameter": "roof_dead_load_psf",
+      "value": 18.0,
+      "code_ref": "aeclib.us.structural.dead_loads.calc_roof_dead_load",
+      "equation": "",
+      "unit": "psf",
+      "source": "derived",
+      "note": "standing_seam_metal (2.0) + prefab_trusses_with_ceiling (13.0) + solar_pv (3.0) [IRC 2024 Sec. R301.4; ASCE 7-22 Table C3.1-1a (Metal roof deck/covering); IRC 2024 Sec. R301.4 / Ch. 8; ASCE 7-22 Table C3.1-1a (Ceilings & Roof Framing); IRC 2024 Sec. R301.4 / ASCE 7-22 Sec. 3.1.1 (Fixed service equipment: solar PV)]"
+    },
+    {
+      "step": "gravity_assemblies",
+      "parameter": "exterior_wall_dead_load_psf",
+      "value": 12.0,
+      "code_ref": "aeclib.us.structural.dead_loads.calc_wall_dead_load",
+      "equation": "",
+      "unit": "psf",
+      "source": "derived",
+      "note": "wood_frame_siding_or_efs [IRC 2024 Sec. R301.4 / Ch. 6; ASCE 7-22 Table C3.1-1a (Exterior stud walls w/ siding)]"
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "k_d",
+      "value": 0.85,
+      "code_ref": "aeclib.us.structural.wind.get_kd",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": ""
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "k_e",
+      "value": 1.0,
+      "code_ref": "aeclib.us.structural.wind.calc_ke",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": ""
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "k_zt",
+      "value": 1.0,
+      "code_ref": "ROH Ch. 16 Effective Wind Speed Map",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": ""
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "gc_pi",
+      "value": "+0.18 / -0.18",
+      "code_ref": "aeclib.us.structural.wind.get_gcpi",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": ""
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "s_ds",
+      "value": 0.5,
+      "code_ref": "usgs_asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "derived",
+      "note": ""
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "s_d1",
+      "value": 0.28,
+      "code_ref": "usgs_asce7_22",
+      "equation": "",
+      "unit": "g",
+      "source": "derived",
+      "note": ""
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "seismic_importance_factor_ie",
+      "value": 1.0,
+      "code_ref": "aeclib.us.structural.seismic.get_seismic_importance_factor",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": ""
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "roof_live_load_psf",
+      "value": 20.0,
+      "code_ref": "aeclib.us.structural.live_loads.get_minimum_live_load",
+      "equation": "",
+      "unit": "psf",
+      "source": "derived",
+      "note": "use=roofs_ordinary_flat_pitched_curved"
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "attic_live_load_psf",
+      "value": 10.0,
+      "code_ref": "aeclib.us.structural.live_loads.get_minimum_live_load",
+      "equation": "",
+      "unit": "psf",
+      "source": "derived",
+      "note": "attic_type=uninhabitable_no_storage"
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "lfrs_r_factor",
+      "value": 6.5,
+      "code_ref": "aeclib.us.structural.seismic.LFRS_PARAMETERS",
+      "equation": "",
+      "unit": "",
+      "source": "derived",
+      "note": "LFRS=wood_shear, C_t=0.02, x=0.75"
+    },
+    {
+      "step": "finalize_design_criteria",
+      "parameter": "garage_live_load_psf",
+      "value": 40.0,
+      "code_ref": "aeclib.us.structural.live_loads.get_minimum_live_load",
+      "equation": "",
+      "unit": "psf",
+      "source": "derived",
+      "note": "concentrated=3000.0 lbs"
+    }
+  ],
+  "outputs": {
+    "standard": "ASCE 7-22 / IBC 2024",
+    "location": "100 Sample Kalihi St, Honolulu, HI 96817",
+    "building_type": "single_family_dwelling",
+    "risk_category": "II",
+    "gravity": {
+      "standard": "IRC 2024 Sec. R301.4 / IBC 2024 Table 1607.1 / ASCE 7-22 Table C3.1-1a",
+      "roof_covering": "standing_seam_metal",
+      "roof_framing": "prefab_trusses_with_ceiling",
+      "has_solar_pv": true,
+      "roof_dead_load_psf": 18.0,
+      "roof_live_load_psf": 20.0,
+      "roof_live_use": "roofs_ordinary_flat_pitched_curved",
+      "roof_live_reduction_permitted": true,
+      "exterior_wall_construction": "wood_frame_siding_or_efs",
+      "exterior_wall_dead_load_psf": 12.0,
+      "attic_type": "uninhabitable_no_storage",
+      "attic_live_load_psf": 10.0,
+      "has_elevated_floors": false,
+      "floor_system": "slab_on_grade",
+      "floor_framing_type": null,
+      "floor_dead_load_psf": null,
+      "floor_live_load_psf": null,
+      "floor_live_use": null,
+      "has_garage": true,
+      "garage_live_load_psf": 40.0,
+      "garage_concentrated_load_lbs": 3000.0
+    },
+    "wind": {
+      "standard": "ASCE 7-22 Chapter 26",
+      "basic_wind_speed_mph": 141.0,
+      "risk_category": "II",
+      "exposure_category": "B",
+      "site_elevation_ft": null,
+      "k_d": 0.85,
+      "k_e": 1.0,
+      "k_zt": 1.0,
+      "enclosure_classification": "enclosed",
+      "gc_pi_pos": 0.18,
+      "gc_pi_neg": -0.18,
+      "windborne_debris_region": true,
+      "openings_protected_windborne_debris": true,
+      "oahu_wind_method": "effective_wind_speed",
+      "advisories": [
+        {
+          "code": "oahu_effective_wind_speed_kzt_unity",
+          "severity": "info",
+          "message": "Using Honolulu Risk Cat II effective wind speed (141.0 mph) with K_zt = 1.0 to avoid double-counting topography (standalone K_zt grid = 1.34)."
+        }
+      ],
+      "verification_map_url": "https://aeclib.github.io/wind-criteria-tools/?lat=21.331620&lon=-157.870520&q=100+Sample+Kalihi+St%2C+Honolulu%2C+HI+96817"
+    },
+    "seismic": {
+      "standard": "ASCE 7-22 Chapters 11 & 12",
+      "data_source": "usgs_asce7_22",
+      "risk_category": "II",
+      "has_geotech_report": false,
+      "site_class": "DEFAULT",
+      "effective_site_class": "D",
+      "importance_factor_ie": 1.0,
+      "s_s": 0.54,
+      "s_1": 0.15,
+      "f_a": null,
+      "f_v": null,
+      "s_ms": 0.75,
+      "s_m1": 0.43,
+      "s_ds": 0.5,
+      "s_d1": 0.28,
+      "t_l_sec": 4.0,
+      "pga_m": 0.35,
+      "sdc": "D",
+      "sdc_from_sds": "D",
+      "sdc_from_sd1": "D",
+      "lfrs_type": "wood_shear",
+      "r_factor": 6.5,
+      "c_t": 0.02,
+      "x_exponent": 0.75,
+      "advisories": [
+        {
+          "code": "sdc_high_seismic_detailing",
+          "severity": "warning",
+          "message": "SDC D triggered (S_DS=0.5g, S_D1=0.28g): apply ASCE 7-22 SDC D+ seismic detailing, redundancy factor (rho), and Table 12.2-1 system limits."
+        }
+      ],
+      "usgs_request_url": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?latitude=21.331620&longitude=-157.870520&riskCategory=II&siteClass=Default&title=Synthetic"
+    },
+    "latitude": 21.33162,
+    "longitude": -157.87052
+  },
+  "previous_values": {}
+}

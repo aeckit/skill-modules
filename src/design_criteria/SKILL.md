@@ -1,28 +1,45 @@
 ---
 name: design-criteria
-description: Guided ASCE 7-22 / IBC 2024 unified structural design criteria workflow for residential buildings. Collects and validates Gravity (Dead & Live), Wind (via aeclib with automatic Oahu K_zt & Exposure lookup), and Seismic (via the USGS ASCE 7-22 Building Codes API + aeclib) design parameters in project.json via aeckit-cli.
+description: Branching ASCE 7-22 / IBC 2024 unified structural design criteria workflow for buildings. Guides occupancy-to-Risk-Category, geotechnical Site Class (incl. Site Class F), USGS seismic + SDC-driven LFRS, Oahu wind map method (V_eff vs. nominal V + K_zt), windborne debris opening protection -> enclosure (GC_pi), and assembly-driven gravity dead/live loads via aeckit-cli and aeclib.
 ---
 
 # Structural Design Criteria (`design-criteria`)
 
-Use this skill when establishing or updating a building's **ASCE 7-22 / IBC 2024 Structural Design Criteria** (Gravity Dead/Live loads, Wind criteria, and Seismic criteria) for a residential project using `aeckit-cli` — for example, as the first design phase after receiving architectural drawings.
+Use this skill when establishing or updating a building's **ASCE 7-22 / IBC 2024 Structural Design Criteria** (Gravity, Wind, and Seismic) via `aeckit-cli`.
+
+## Built-In Engineering Branches
+
+The module adapts its questions based on upstream facts rather than asking a flat questionnaire:
+
+1. **Building Type → Risk Category & Live Loads**: Choosing `building_type` (e.g., `single_family_dwelling`, `multifamily`, `assembly`, `essential_facility`) automatically derives `risk_category` (`I`–`IV`) and default gravity live-load categories (all overridable).
+2. **Geotechnical Screening → Site Class (incl. Site Class F)**:
+   - `has_geotech_report = false` → automatically sets `site_class = "DEFAULT"` (ASCE 7-22 Sec. 11.4.3).
+   - `has_geotech_report = true` → unlocks NEHRP `site_class` (`A`–`F`). Selecting `F` bypasses USGS and unlocks site-specific `s_ds`, `s_d1`, and `t_l_sec`.
+3. **USGS Seismic + SDC → LFRS Selection**:
+   - Queries `earthquake.usgs.gov/ws/building-codes/asce7-22/calculate` automatically (or falls back to manual `s_s`/`s_1` if offline), then classifies **SDC** via `aeclib`.
+   - **SDC `A`** → skips LFRS selection (ASCE 7-22 Sec. 1.4 integrity forces only).
+   - **SDC `B`–`F`** → unlocks `lfrs_type` (and emits SDC D+ detailing advisories for `D`–`F`).
+4. **Oahu Risk Category II Wind Map Methodology**:
+   - On Oahu for Risk Category `II`, unlocks `oahu_wind_method`:
+     - `effective_wind_speed` *(default)* → samples Honolulu's Risk II $V_{eff}$ map (`aeclib.us.structural.wind.get_basic_wind_speed`) and sets **$K_{zt} = 1.0$** so topography is not double-counted.
+     - `nominal_v_with_kzt` → samples `aeclib`'s $K_{zt}$ contour map (`get_kzt`) and prompts for nominal $V$.
+   - For Risk Categories `I`, `III`, `IV` or outside Oahu, skips `oahu_wind_method` and prompts for `basic_wind_speed_mph`.
+5. **Windborne Debris Opening Protection → Enclosure Classification ($GC_{pi}$)**:
+   - On Oahu or where $V \ge 130\text{ mph}$, asks `openings_protected_windborne_debris`:
+     - `true` → `enclosed` ($GC_{pi} = \pm 0.18$).
+     - `false` → `partially_enclosed` ($GC_{pi} = \pm 0.55$) + Hawaii Residential Safe Room advisory (ROH R301.2.1.2 Exception 2).
+   - In non-WDR regions ($V < 130\text{ mph}$), skips opening protection and asks `enclosure_classification` directly.
+6. **Gravity Assemblies → Dead Loads & Attic / Elevated Floor Branches**:
+   - Derives `roof_dead_load_psf` from `roof_covering` + `roof_framing` + `has_solar_pv` (`+3.0 psf`), and `exterior_wall_dead_load_psf` from `exterior_wall_construction` (all directly overridable).
+   - Skips `attic_type` automatically when `roof_framing = "exposed_rafters_vaulted"`.
+   - Unlocks `floor_framing_type` (deriving `floor_dead_load_psf`) and `floor_live_use` only when `has_elevated_floors = true`.
 
 ## Core Rules
 
-1. **Let `aeckit-cli` own state, `aeclib` own building-code logic, and USGS own seismic ground motions.** Never compute wind/seismic factors or live-load minimums by hand or edit `reports/design_criteria.json` directly — always drive the module through `aeckit module design-criteria`.
-2. **Extract what you can from architectural drawings, and confirm assumptions with the engineer.** When architectural PDFs are provided, inspect the Title Sheet, Floor Plan, Roof Plan, Building Sections, and Details to pre-identify:
-   - `location` (street address or `"lat, lon"`),
-   - `risk_category` (`II` for single- and two-family dwellings),
-   - `has_elevated_floors` (`false` for 1-story slab-on-grade; `true` for 2+ story or raised framed floors),
-   - `has_garage` (`true` if an attached/detached garage is shown),
-   - `attic_type` (e.g., `uninhabitable_no_storage` for standard roof trusses, `none` for vaulted ceilings),
-   - `roof_dead_load_psf` & `exterior_wall_dead_load_psf` (based on roofing, sheathing, framing, cladding, and ceiling assemblies shown in roof/wall details),
-   - `enclosure_classification` (check opening-protection / windborne-debris notes — e.g., Honolulu R301.2.1.2 opening protection shutters/impact glazing -> `enclosed`; unprotected openings -> `partially_enclosed`).
-3. **Never silently guess blocking site inputs.** Always confirm `location` (and `risk_category`), and — when outside Oahu's Risk Category II lookup grid, for Risk Categories I/III/IV, or when offline — obtain `basic_wind_speed_mph`, `exposure_category`, `k_zt`, `s_s`, and `s_1` explicitly from the engineer, project documents, or ASCE Hazard Tool / local AHJ.
-4. **Automatic regional & API lookups happen automatically on `set`.**
-   - **Oahu / Honolulu County Wind Grid (`aeclib`)**: Providing `location` automatically geocodes the site and resolves `k_zt`, `isolated_hill_or_escarpment`, `exposure_category`, and `verification_map_url` via `aeclib`. When `risk_category` is `II`, `basic_wind_speed_mph` also auto-resolves via `aeclib.us.structural.wind.get_basic_wind_speed` (for Risk Categories `I`, `III`, or `IV`, or sites outside Oahu, `basic_wind_speed_mph` unlocks for manual entry).
-   - **USGS ASCE 7-22 Seismic API**: Once `location`, `risk_category`, and `site_class` are set, the module automatically queries `earthquake.usgs.gov/ws/building-codes/asce7-22/calculate` for $S_s$, $S_1$, $S_{MS}$, $S_{M1}$, $S_{DS}$, $S_{D1}$, $T_L$, and $PGA_M$, then derives $I_e$, SDC, and LFRS parameters ($R, C_t, x$) via `aeclib`. If offline or unavailable, it automatically unlocks manual `s_s`, `s_1`, and `t_l_sec` prompts.
-5. **Batch confirmable defaults cleanly & tag provenance accurately.** Present `blocking_questions` and `confirmable_defaults` in plain engineering terms (grouped by Wind, Seismic, and Gravity) so the engineer can confirm or override in one turn. Pass `--source doc_extracted` for drawing-extracted values, `--source user_input` for engineer-provided values, and `--source user_confirmed` when confirming defaults.
+1. **Let `aeckit-cli` own state, `aeclib` own building-code logic, and USGS own seismic ground motions.** Always drive the module through `aeckit module design-criteria`; never compute code factors manually or edit `reports/design_criteria.json`.
+2. **Extract architectural assembly and project facts from drawings first**, then present `blocking_questions` and `confirmable_defaults` in plain engineering language (grouped cleanly) so the engineer can confirm or override in minimal turns.
+3. **Never silently guess blocking site inputs** (`location`, or unlocked manual `site_class`, `basic_wind_speed_mph`, `exposure_category`, `s_s`/`s_1`, or Site Class F `s_ds`/`s_d1`).
+4. **Tag provenance accurately**: `--source doc_extracted` for drawing-extracted facts, `--source user_input` for engineer-provided inputs, and `--source user_confirmed` when confirming defaults.
 
 ## Step-by-Step Procedure
 
@@ -30,38 +47,44 @@ Use this skill when establishing or updating a building's **ASCE 7-22 / IBC 2024
    ```bash
    aeckit module design-criteria init --json
    ```
-   *(If operating without a project context, append `--state <file.json>`.)*
+   *(Without a company/project config, append `--state <file.json or dir>` — outputs stay clean in the target JSON while provenance writes to a sibling `reports/` directory.)*
 
-2. **Review architectural drawings (if provided) and confirm inputs with the engineer:**
-   - Ask for `blocking_questions` (`location`, plus any unlocked fallback questions such as `basic_wind_speed_mph` outside Oahu or for non-Risk-II structures).
-   - Present a concise engineering summary of proposed values for `confirmable_defaults` (Risk Category, Enclosure, Site Class, LFRS, Roof/Wall Dead Loads, Attic Type, Slab-on-Grade vs. Elevated Floors, Garage) so the engineer can approve or adjust in one turn.
-
-3. **Apply confirmed inputs in one round-trip:**
+2. **Collect and submit Turn 1 (location + building/geotech/assembly profile):**
    ```bash
    aeckit module design-criteria set \
      --patch '{
        "location": "5066 Kilauea Avenue, Honolulu, HI 96816",
-       "risk_category": "II",
+       "building_type": "single_family_dwelling",
+       "has_geotech_report": false,
        "use_conservative_ke": true,
-       "enclosure_classification": "enclosed",
-       "site_class": "DEFAULT",
-       "lfrs_type": "wood_shear",
-       "roof_dead_load_psf": 15.0,
-       "roof_live_use": "roofs_ordinary_flat_pitched_curved",
-       "exterior_wall_dead_load_psf": 12.0,
-       "attic_type": "uninhabitable_no_storage",
+       "roof_covering": "standing_seam_metal",
+       "roof_framing": "prefab_trusses_with_ceiling",
+       "has_solar_pv": true,
+       "exterior_wall_construction": "wood_frame_siding_or_efs",
        "has_elevated_floors": false,
        "has_garage": true
      }' \
      --source user_confirmed \
      --json
    ```
-   - On Oahu for Risk Category II with internet access, Wind (`basic_wind_speed_mph`, `k_zt`, `exposure_category`) and Seismic (`s_s`, `s_1`, `s_ds`, `s_d1`, `t_l_sec`, `pga_m`) auto-resolve (`lookup_cached`) and the module reaches `COMPLETE` immediately.
-   - Outside Oahu, for Risk Categories I/III/IV, or when offline, `status` remains `NEEDS_INPUT` with only the unresolved manual prompts (`basic_wind_speed_mph`, `exposure_category`, `isolated_hill_or_escarpment`, `s_s`, `s_1`, etc.) — ask the engineer and call `set` again.
+   Inspect the returned `NEEDS_INPUT` payload to see which engineering branches unlocked (e.g., on Oahu + SDC D: `lfrs_type`, `oahu_wind_method`, `attic_type`, followed by `openings_protected_windborne_debris`).
 
-4. **Present the verified Design Criteria summary & trace:**
+3. **Confirm the unlocked branch decisions** (or batch them into Turn 1 if already confirmed with the engineer):
+   ```bash
+   aeckit module design-criteria set \
+     --patch '{
+       "lfrs_type": "wood_shear",
+       "oahu_wind_method": "effective_wind_speed",
+       "openings_protected_windborne_debris": true,
+       "attic_type": "uninhabitable_no_storage"
+     }' \
+     --source user_confirmed \
+     --json
+   ```
+
+4. **Summarize the verified Design Criteria & trace:**
    Once `status == "COMPLETE"`, run:
    ```bash
    aeckit module design-criteria trace --json
    ```
-   Present a clean **Sheet S001-style Structural Design Criteria** summary covering Gravity, Wind, and Seismic criteria, include `verification_map_url` (for Oahu wind exhibit export) and `usgs_request_url` (for USGS seismic verification), highlight any advisories (e.g., SDC D detailing or sheltered $K_{zt}$ notes), and confirm the SSoT path updated in `project.json`.
+   Present a concise Sheet `S001`-style summary covering Gravity (with assembly breakdown), Wind (with `verification_map_url` and any WDR/effective-V advisories), and Seismic (with `usgs_request_url` and SDC advisories), and confirm the SSoT path updated.

@@ -166,8 +166,8 @@ def test_human_wizard_oahu_auto_lookup(tmp_path):
     store = StateStore(state_file=state_file)
     engine = ModuleEngine(WindCriteriaModule(geocoder=lambda _: None), store)
 
-    # On Oahu: only location, wind speed, and 'Y' to accept defaults — exposure & k_zt auto-resolve!
-    answers = iter(["21.33162, -157.87052", "105", "Y"])
+    # On Oahu: only location, wind speed, 'Y' to accept defaults, and 'Y' at Final Review — exposure & k_zt auto-resolve!
+    answers = iter(["21.33162, -157.87052", "105", "Y", "Y"])
     transcript: List[str] = []
 
     final = run_wizard(engine, input_fn=lambda _: next(answers), output_fn=transcript.append)

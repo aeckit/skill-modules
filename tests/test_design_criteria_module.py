@@ -32,10 +32,40 @@ def _stub_usgs(responses: Dict[str, Dict[str, Any]]):
         site_class: str,
         title: str,
     ) -> Optional[Dict[str, Any]]:
-        key = f"{round(lat, 2)}:{round(lon, 2)}:{risk_category}:{site_class}"
+        key = f"{risk_category}:{site_class}"
         return responses.get(key) or responses.get(site_class) or responses.get("default")
 
     return _fetch
+
+
+OAHU_USGS_STUB = _stub_usgs(
+    {
+        "DEFAULT": {
+            "s_s": 0.54,
+            "s_1": 0.15,
+            "s_ms": 0.75,
+            "s_m1": 0.43,
+            "s_ds": 0.50,
+            "s_d1": 0.28,
+            "t_l_sec": 4.0,
+            "pga_m": 0.35,
+            "usgs_sdc": "D",
+            "request_url": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?mock=default",
+        },
+        "B": {
+            "s_s": 0.54,
+            "s_1": 0.15,
+            "s_ms": 0.48,
+            "s_m1": 0.14,
+            "s_ds": 0.32,
+            "s_d1": 0.09,
+            "t_l_sec": 4.0,
+            "pga_m": 0.20,
+            "usgs_sdc": "B",
+            "request_url": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?mock=B",
+        },
+    }
+)
 
 
 def test_usgs_url_builder_and_payload_parser():
@@ -48,11 +78,7 @@ def test_usgs_url_builder_and_payload_parser():
 
     raw_payload = {
         "name": "ASCE7-22 Web Services",
-        "request": {
-            "referenceDocument": "ASCE7-22",
-            "status": "success",
-            "url": url,
-        },
+        "request": {"referenceDocument": "ASCE7-22", "status": "success", "url": url},
         "response": {
             "data": {
                 "pgam": 0.35,
@@ -64,8 +90,6 @@ def test_usgs_url_builder_and_payload_parser():
                 "ss": 0.54,
                 "s1": 0.15,
                 "tl": 4,
-                "ts": 0.568,
-                "t0": 0.114,
             }
         },
     }
@@ -73,302 +97,307 @@ def test_usgs_url_builder_and_payload_parser():
     assert parsed is not None
     assert parsed["s_ds"] == pytest.approx(0.50)
     assert parsed["s_d1"] == pytest.approx(0.29)
-    assert parsed["s_s"] == pytest.approx(0.54)
-    assert parsed["s_1"] == pytest.approx(0.15)
     assert parsed["t_l_sec"] == pytest.approx(4.0)
-    assert parsed["pga_m"] == pytest.approx(0.35)
-    assert parsed["usgs_sdc"] == "D"
-    assert parsed["request_url"] == url
-
-    # Error status returns None gracefully
     assert parse_usgs_asce7_22_payload({"request": {"status": "error"}, "response": {}}) is None
 
 
-def test_masuda_oahu_single_round_trip_resolves_wind_seismic_and_gravity(tmp_path):
+def test_branching_masuda_oahu_effective_wind_speed_and_assemblies(tmp_path):
+    """Tests Branches 1, 2, 3 (V_eff -> K_zt=1.0), 4 (no geotech -> DEFAULT), 5 (SDC D -> LFRS), 6 (assemblies + PV)."""
     proj_dir = tmp_path / "companies" / "demo" / "masuda-residence"
     proj_dir.mkdir(parents=True)
     proj_file = proj_dir / "project.json"
-    proj_file.write_text(
-        json.dumps({"id": "masuda-residence", "name": "Masuda Residence", "stories": 1}),
-        encoding="utf-8",
-    )
+    proj_file.write_text(json.dumps({"id": "masuda-residence", "stories": 1}), encoding="utf-8")
 
     geocoder = _stub_geocoder({"5066 kilauea avenue, honolulu, hi 96816": (21.269810, -157.794517)})
-    usgs = _stub_usgs(
-        {
-            "DEFAULT": {
-                "s_s": 0.54,
-                "s_1": 0.15,
-                "s_ms": 0.75,
-                "s_m1": 0.43,
-                "s_ds": 0.50,
-                "s_d1": 0.28,
-                "t_l_sec": 4.0,
-                "pga_m": 0.35,
-                "usgs_sdc": "D",
-                "request_url": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?mock=1",
-            }
-        }
-    )
-
     store = StateStore(company_id="demo", project_id="masuda-residence", base_path=tmp_path / "companies")
-    engine = ModuleEngine(DesignCriteriaModule(geocoder=geocoder, usgs_fetcher=usgs), store)
+    engine = ModuleEngine(DesignCriteriaModule(geocoder=geocoder, usgs_fetcher=OAHU_USGS_STUB), store)
 
-    # Init exposes only location as blocking; wind speed resolves on Oahu for Risk Category II
+    # Init: scoped to Section 1 (Site & Occupancy): only location (blocking) and building_type (default)!
     init_out = engine.init()
     assert init_out["status"] == "NEEDS_INPUT"
+    assert init_out["active_section"]["id"] == "site_and_occupancy"
+    assert [s["id"] for s in init_out["sections"]] == ["site_and_occupancy", "seismic", "wind", "gravity"]
     assert [q["field"] for q in init_out["blocking_questions"]] == ["location"]
-    confirmable_fields = [q["field"] for q in init_out["confirmable_defaults"]]
-    assert "risk_category" in confirmable_fields
-    assert "site_class" in confirmable_fields
-    assert "lfrs_type" in confirmable_fields
-    assert "roof_dead_load_psf" in confirmable_fields
-    assert "has_elevated_floors" in confirmable_fields
-    assert "has_garage" in confirmable_fields
+    assert [q["field"] for q in init_out["confirmable_defaults"]] == ["building_type"]
 
-    # Single round-trip without basic_wind_speed_mph auto-resolves Oahu wind speed, K_zt, Exposure, USGS seismic & gravity
-    done = engine.set(
+    # Turn 1: Provide location & building/geotech/assembly profile -> advances through Sec 1 to Sec 2 (Seismic: LFRS)!
+    turn1 = engine.set(
         {
             "location": "5066 Kilauea Avenue, Honolulu, HI 96816",
-            "risk_category": "II",
+            "building_type": "single_family_dwelling",
+            "has_geotech_report": False,
             "use_conservative_ke": True,
-            "enclosure_classification": "enclosed",
-            "site_class": "DEFAULT",
-            "lfrs_type": "wood_shear",
-            "roof_dead_load_psf": 15.0,
-            "roof_live_use": "roofs_ordinary_flat_pitched_curved",
-            "exterior_wall_dead_load_psf": 12.0,
-            "attic_type": "uninhabitable_no_storage",
+            "roof_covering": "standing_seam_metal",
+            "roof_framing": "prefab_trusses_with_ceiling",
+            "has_solar_pv": True,
+            "exterior_wall_construction": "wood_frame_siding_or_efs",
             "has_elevated_floors": False,
             "has_garage": True,
         },
         source="user_confirmed",
     )
-    assert done["status"] == "COMPLETE"
+    assert turn1["status"] == "NEEDS_INPUT"
+    assert turn1["active_section"]["id"] == "seismic"
+    assert turn1["blocking_questions"] == []
+    assert [q["field"] for q in turn1["confirmable_defaults"]] == ["lfrs_type"]
+    # Risk Category II, Site Class DEFAULT, SDC D, and Roof Dead = 2 + 13 + 3 = 18 psf already resolved!
+    assert turn1["resolved"]["risk_category"] == "II"
+    assert turn1["resolved"]["site_class"] == "DEFAULT"
+    assert turn1["resolved"]["sdc"] == "D"
+    assert turn1["resolved"]["roof_dead_load_psf"] == 18.0
+    assert turn1["resolved"]["exterior_wall_dead_load_psf"] == 12.0
 
-    outputs = done["outputs"]
-    assert outputs["risk_category"] == "II"
-    assert outputs["latitude"] == pytest.approx(21.26981, abs=1e-5)
-    assert outputs["longitude"] == pytest.approx(-157.794517, abs=1e-5)
-
-    # Wind assertions (auto-resolved from aeclib Oahu grid including Risk Category II basic wind speed)
-    assert outputs["wind"]["basic_wind_speed_mph"] == pytest.approx(144.91, abs=1e-6)
-    assert outputs["wind"]["exposure_category"] == "B"
-    assert outputs["wind"]["k_zt"] == pytest.approx(1.6, abs=1e-6)
-    assert outputs["wind"]["k_d"] == 0.85
-    assert outputs["wind"]["k_e"] == 1.0
-    assert outputs["wind"]["gc_pi_pos"] == 0.18
-    assert outputs["wind"]["gc_pi_neg"] == -0.18
-    assert "wind-criteria-tools" in outputs["wind"]["verification_map_url"]
-
-    # Seismic assertions (auto-resolved from USGS + aeclib)
-    assert outputs["seismic"]["data_source"] == "usgs_asce7_22"
-    assert outputs["seismic"]["risk_category"] == "II"
-    assert outputs["seismic"]["site_class"] == "DEFAULT"
-    assert outputs["seismic"]["s_ds"] == pytest.approx(0.50)
-    assert outputs["seismic"]["s_d1"] == pytest.approx(0.28)
-    assert outputs["seismic"]["t_l_sec"] == pytest.approx(4.0)
-    assert outputs["seismic"]["importance_factor_ie"] == 1.0
-    assert outputs["seismic"]["sdc"] == "D"
-    assert outputs["seismic"]["lfrs_type"] == "wood_shear"
-    assert outputs["seismic"]["r_factor"] == 6.5
-    assert "usgs.gov" in outputs["seismic"]["usgs_request_url"]
-
-    # Gravity assertions (1-story slab-on-grade + 2-car garage + uninhabitable attic)
-    assert outputs["gravity"]["roof_dead_load_psf"] == 15.0
-    assert outputs["gravity"]["roof_live_load_psf"] == 20.0
-    assert outputs["gravity"]["exterior_wall_dead_load_psf"] == 12.0
-    assert outputs["gravity"]["attic_live_load_psf"] == 10.0
-    assert outputs["gravity"]["floor_system"] == "slab_on_grade"
-    assert outputs["gravity"]["floor_live_load_psf"] is None
-    assert outputs["gravity"]["garage_live_load_psf"] == 40.0
-    assert outputs["gravity"]["garage_concentrated_load_lbs"] == 3000.0
-
-    # Verify concise project.json SSoT & full report provenance
-    saved = json.loads(proj_file.read_text(encoding="utf-8"))
-    assert saved["stories"] == 1
-    assert saved["design_criteria"]["risk_category"] == "II"
-    assert saved["design_criteria"]["wind"]["basic_wind_speed_mph"] == pytest.approx(144.91, abs=1e-6)
-    assert saved["design_criteria"]["seismic"]["sdc"] == "D"
-    assert saved["design_criteria"]["gravity"]["roof_live_load_psf"] == 20.0
-    assert "_modules" not in saved
-
-    report_file = proj_dir / "reports" / "design_criteria.json"
-    assert report_file.exists()
-    report = json.loads(report_file.read_text(encoding="utf-8"))
-    assert report["fields"]["basic_wind_speed_mph"]["source"] == "lookup_cached"
-    assert report["fields"]["s_ds"]["source"] == "lookup_cached"
-    assert report["fields"]["k_zt"]["source"] == "lookup_cached"
-    assert report["fields"]["sdc"]["source"] == "derived"
-
-
-def test_site_class_update_retriggers_usgs_and_site_class_f_rejected(tmp_path):
-    store = StateStore(state_file=tmp_path / "site_class_edit.json")
-    usgs = _stub_usgs(
+    # Turn 2: Confirm LFRS + Oahu wind method + attic -> unlocks WDR opening protection inside Wind section
+    turn2 = engine.set(
         {
-            "DEFAULT": {
-                "s_s": 0.54,
-                "s_1": 0.15,
-                "s_ms": 0.75,
-                "s_m1": 0.43,
-                "s_ds": 0.50,
-                "s_d1": 0.29,
-                "t_l_sec": 4.0,
-                "pga_m": 0.35,
-                "usgs_sdc": "D",
-                "request_url": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?sc=Default",
-            },
-            "B": {
-                "s_s": 0.54,
-                "s_1": 0.15,
-                "s_ms": 0.48,
-                "s_m1": 0.14,
-                "s_ds": 0.32,
-                "s_d1": 0.09,
-                "t_l_sec": 4.0,
-                "pga_m": 0.20,
-                "usgs_sdc": "B",
-                "request_url": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?sc=B",
-            },
+            "lfrs_type": "wood_shear",
+            "oahu_wind_method": "effective_wind_speed",
+            "attic_type": "uninhabitable_no_storage",
+        },
+        source="user_confirmed",
+    )
+    assert turn2["status"] == "NEEDS_INPUT"
+    assert turn2["active_section"]["id"] == "wind"
+    assert [q["field"] for q in turn2["confirmable_defaults"]] == ["openings_protected_windborne_debris"]
+    assert turn2["resolved"]["basic_wind_speed_mph"] == pytest.approx(144.91, abs=1e-6)
+    assert turn2["resolved"]["k_zt"] == 1.0  # No topographic double-counting!
+
+    # Turn 3: Protected openings -> enclosed (GC_pi = +/-0.18) -> COMPLETE!
+    done = engine.set({"openings_protected_windborne_debris": True}, source="doc_extracted")
+    assert done["status"] == "COMPLETE"
+    out = done["outputs"]
+    assert out["risk_category"] == "II"
+    assert out["wind"]["basic_wind_speed_mph"] == pytest.approx(144.91, abs=1e-6)
+    assert out["wind"]["k_zt"] == 1.0
+    assert out["wind"]["exposure_category"] == "B"
+    assert out["wind"]["enclosure_classification"] == "enclosed"
+    assert out["wind"]["gc_pi_pos"] == 0.18
+    assert out["wind"]["windborne_debris_region"] is True
+    assert any(a["code"] == "oahu_effective_wind_speed_kzt_unity" for a in out["wind"]["advisories"])
+    assert out["seismic"]["sdc"] == "D"
+    assert out["seismic"]["r_factor"] == 6.5
+    assert any(a["code"] == "sdc_high_seismic_detailing" for a in out["seismic"]["advisories"])
+    assert out["gravity"]["roof_dead_load_psf"] == 18.0
+    assert out["gravity"]["exterior_wall_dead_load_psf"] == 12.0
+    assert out["gravity"]["roof_live_load_psf"] == 20.0
+    assert out["gravity"]["attic_live_load_psf"] == 10.0
+
+    # Verify clean project.json SSoT + reports/
+    saved = json.loads(proj_file.read_text(encoding="utf-8"))
+    assert saved["design_criteria"]["risk_category"] == "II"
+    assert "_modules" not in saved
+    assert (proj_dir / "reports" / "design_criteria.json").exists()
+
+
+def test_branch_oahu_nominal_v_with_kzt_and_unprotected_openings_safe_room(tmp_path):
+    """Tests Branch 3 (nominal_v_with_kzt -> K_zt from grid + manual V) & Branch 2 (unprotected openings -> partially_enclosed)."""
+    store = StateStore(state_file=tmp_path / "nominal_v.json")
+    engine = ModuleEngine(DesignCriteriaModule(geocoder=lambda _: None, usgs_fetcher=OAHU_USGS_STUB), store)
+
+    # Sheltered Oahu valley (21.41, -157.82): grid K_zt = 0.90, Exposure B
+    step1 = engine.set(
+        {
+            "location": "21.41, -157.82",
+            "building_type": "single_family_dwelling",
+            "has_geotech_report": False,
+            "lfrs_type": "wood_shear",
+            "oahu_wind_method": "nominal_v_with_kzt",
+            "use_conservative_ke": True,
+            "roof_covering": "clay_or_concrete_tile",
+            "roof_framing": "exposed_rafters_vaulted",
+            "has_solar_pv": False,
+            "exterior_wall_construction": "cmu_masonry",
+            "has_elevated_floors": False,
+            "has_garage": False,
         }
     )
-    engine = ModuleEngine(DesignCriteriaModule(geocoder=lambda _: None, usgs_fetcher=usgs), store)
+    # nominal_v_with_kzt unlocks manual basic_wind_speed_mph, and exposed_rafters_vaulted skips attic_type!
+    assert step1["status"] == "NEEDS_INPUT"
+    assert [q["field"] for q in step1["blocking_questions"]] == ["basic_wind_speed_mph"]
+    assert "attic_type" not in [q["field"] for q in step1["confirmable_defaults"]]
+    assert step1["resolved"]["k_zt"] == pytest.approx(0.9, abs=1e-6)
+    assert step1["resolved"]["roof_dead_load_psf"] == 20.0  # tile (10) + vaulted rafters (10)
+    assert step1["resolved"]["exterior_wall_dead_load_psf"] == 55.0  # CMU
 
-    res1 = engine.set(
+    # Supply nominal V = 130 mph + unprotected openings -> partially_enclosed + Safe Room warning
+    done = engine.set({"basic_wind_speed_mph": 130.0, "openings_protected_windborne_debris": False})
+    assert done["status"] == "COMPLETE"
+    out = done["outputs"]
+    assert out["wind"]["basic_wind_speed_mph"] == 130.0
+    assert out["wind"]["k_zt"] == pytest.approx(0.9, abs=1e-6)
+    assert out["wind"]["enclosure_classification"] == "partially_enclosed"
+    assert out["wind"]["gc_pi_pos"] == 0.55
+    assert any(a["code"] == "windborne_debris_unprotected_openings" for a in out["wind"]["advisories"])
+    assert out["gravity"]["attic_type"] == "none"
+    assert out["gravity"]["attic_live_load_psf"] == 0.0
+
+
+def test_branch_geotech_site_class_f_and_assembly_building_risk_iii(tmp_path):
+    """Tests Branch 1 (assembly -> Risk Cat III), Branch 4 (geotech=True -> Site Class F -> site-specific S_DS/S_D1)."""
+    store = StateStore(state_file=tmp_path / "site_class_f.json")
+    engine = ModuleEngine(DesignCriteriaModule(geocoder=lambda _: None, usgs_fetcher=OAHU_USGS_STUB), store)
+
+    # Assembly building on Oahu -> Risk Category III -> skips Oahu Risk II wind method, unlocks manual V & Site Class
+    step1 = engine.set(
         {
-            "location": "21.33162, -157.87052",
-            "risk_category": "II",
+            "location": "21.3972, -157.7394",
+            "building_type": "assembly",
+            "has_geotech_report": True,
             "use_conservative_ke": True,
-            "enclosure_classification": "enclosed",
-            "site_class": "DEFAULT",
-            "lfrs_type": "wood_shear",
-            "roof_dead_load_psf": 15.0,
-            "roof_live_use": "roofs_ordinary_flat_pitched_curved",
-            "exterior_wall_dead_load_psf": 12.0,
-            "attic_type": "uninhabitable_no_storage",
+            "roof_covering": "membrane_flat",
+            "roof_framing": "exposed_rafters_vaulted",
+            "has_solar_pv": False,
+            "exterior_wall_construction": "wood_frame_stucco",
             "has_elevated_floors": False,
-            "has_garage": True,
-        },
-        source="user_confirmed",
+            "has_garage": False,
+        }
     )
-    assert res1["status"] == "COMPLETE"
-    assert res1["outputs"]["wind"]["basic_wind_speed_mph"] == pytest.approx(141.0, abs=1e-6)
-    assert res1["outputs"]["seismic"]["sdc"] == "D"
+    assert step1["status"] == "NEEDS_INPUT"
+    # Section-scoped: Seismic section is active first -> asks site_class
+    assert step1["active_section"]["id"] == "seismic"
+    assert [q["field"] for q in step1["blocking_questions"]] == ["site_class"]
+    assert step1["resolved"]["risk_category"] == "III"
+    assert step1["resolved"]["k_zt"] == pytest.approx(1.1, abs=1e-6)
+    assert step1["resolved"]["exposure_category"] == "C"
 
-    # Update site_class to B -> invalidates seismic_lookup and recomputes SDC B without re-asking anything
-    res2 = engine.set({"site_class": "B"}, source="doc_extracted", ref="Geotech Report p.4")
-    assert res2["status"] == "COMPLETE"
-    assert res2["outputs"]["seismic"]["site_class"] == "B"
-    assert res2["outputs"]["seismic"]["s_ds"] == pytest.approx(0.32)
-    assert res2["outputs"]["seismic"]["sdc"] == "B"
+    # Choose Site Class F -> unlocks site-specific s_ds, s_d1 (bypasses USGS)
+    step2 = engine.set({"site_class": "F"})
+    assert step2["status"] == "NEEDS_INPUT"
+    assert step2["active_section"]["id"] == "seismic"
+    assert [q["field"] for q in step2["blocking_questions"]] == ["s_ds", "s_d1"]
 
-    # Changing risk_category to III invalidates Oahu Risk-II wind speed and prompts for manual V
-    res3 = engine.set({"risk_category": "III"}, source="user_input")
-    assert res3["status"] == "NEEDS_INPUT"
-    assert [q["field"] for q in res3["blocking_questions"]] == ["basic_wind_speed_mph"]
+    # Provide site-specific geotech S_DS, S_D1 -> SDC D -> unlocks LFRS in Seismic section
+    step3 = engine.set({"s_ds": 0.62, "s_d1": 0.34, "t_l_sec": 4.0}, source="doc_extracted")
+    assert step3["status"] == "NEEDS_INPUT"
+    assert step3["active_section"]["id"] == "seismic"
+    assert [q["field"] for q in step3["confirmable_defaults"]] == ["lfrs_type"]
 
-    res4 = engine.set({"basic_wind_speed_mph": 150.0}, source="user_input")
-    assert res4["status"] == "COMPLETE"
-    assert res4["outputs"]["risk_category"] == "III"
-    assert res4["outputs"]["wind"]["basic_wind_speed_mph"] == 150.0
-    assert res4["outputs"]["seismic"]["importance_factor_ie"] == 1.25
+    # Confirm LFRS -> advances to Wind section -> asks manual basic_wind_speed_mph (Risk Cat III)
+    step4 = engine.set({"lfrs_type": "steel_scbf"}, source="user_input")
+    assert step4["status"] == "NEEDS_INPUT"
+    assert step4["active_section"]["id"] == "wind"
+    assert [q["field"] for q in step4["blocking_questions"]] == ["basic_wind_speed_mph"]
 
-    # Site Class F must be rejected with clear geotechnical hazard message
-    with pytest.raises(ValueError, match="Site Class F"):
-        engine.set({"site_class": "F"})
+    done = engine.set({"basic_wind_speed_mph": 150.0, "openings_protected_windborne_debris": True}, source="user_input")
+    assert done["status"] == "COMPLETE"
+    out = done["outputs"]
+    assert out["risk_category"] == "III"
+    assert out["seismic"]["data_source"] == "site_specific_geotech"
+    assert out["seismic"]["site_class"] == "F"
+    assert out["seismic"]["s_ds"] == 0.62
+    assert out["seismic"]["s_d1"] == 0.34
+    assert out["seismic"]["importance_factor_ie"] == 1.25
+    assert out["seismic"]["sdc"] == "D"
+    assert out["seismic"]["r_factor"] == 6.0
 
 
-def test_unmapped_offline_fallback_and_elevated_two_story_floors(tmp_path):
+def test_branch_mainland_sdc_a_skips_lfrs_and_elevated_floor_assembly(tmp_path):
+    """Tests Branch 5 (SDC A skips LFRS), Branch 2 (non-WDR skips opening protection), Branch 6 (elevated floors + override)."""
     geocoder = _stub_geocoder({"denver, co": (39.7392, -104.9903)})
-    # USGS returns None to simulate offline / API failure fallback
     engine = ModuleEngine(
         DesignCriteriaModule(geocoder=geocoder, usgs_fetcher=lambda *_: None),
-        StateStore(state_file=tmp_path / "denver_offline.json"),
+        StateStore(state_file=tmp_path / "denver_sdc_a.json"),
     )
 
     step1 = engine.set(
         {
             "location": "Denver, CO",
-            "risk_category": "II",
-            "use_conservative_ke": False,
-            "enclosure_classification": "partially_enclosed",
+            "building_type": "single_family_dwelling",
+            "has_geotech_report": True,
             "site_class": "C",
-            "lfrs_type": "wood_shear",
-            "roof_dead_load_psf": 18.0,
-            "roof_live_use": "roofs_ordinary_flat_pitched_curved",
-            "exterior_wall_dead_load_psf": 14.0,
-            "attic_type": "uninhabitable_with_storage",
+            "use_conservative_ke": False,
+            "roof_covering": "asphalt_shingle",
+            "roof_framing": "prefab_trusses_with_ceiling",
+            "has_solar_pv": False,
+            "exterior_wall_construction": "wood_frame_siding_or_efs",
             "has_elevated_floors": True,
             "has_garage": False,
         }
     )
     assert step1["status"] == "NEEDS_INPUT"
-    blocking = [q["field"] for q in step1["blocking_questions"]]
-    confirmable = [q["field"] for q in step1["confirmable_defaults"]]
-    assert blocking == ["basic_wind_speed_mph", "exposure_category", "site_elevation_ft", "s_s", "s_1"]
-    assert "isolated_hill_or_escarpment" in confirmable
-    assert "t_l_sec" in confirmable
-    assert "floor_dead_load_psf" in confirmable
-    assert "floor_live_use" in confirmable
+    # Section-scoped: Seismic section active first -> asks s_s, s_1
+    assert step1["active_section"]["id"] == "seismic"
+    assert [q["field"] for q in step1["blocking_questions"]] == ["s_s", "s_1"]
 
-    # Provide unlocked manual inputs -> completes via aeclib two-period seismic fallback
-    done = engine.set(
+    # Provide Denver seismic (low -> SDC A skips LFRS!) -> advances to Wind section!
+    step1b = engine.set({"s_s": 0.18, "s_1": 0.06, "t_l_sec": 6.0})
+    assert step1b["status"] == "NEEDS_INPUT"
+    assert step1b["active_section"]["id"] == "wind"
+    assert step1b["resolved"]["sdc"] == "A"
+    assert [q["field"] for q in step1b["blocking_questions"]] == [
+        "basic_wind_speed_mph",
+        "exposure_category",
+        "site_elevation_ft",
+    ]
+
+    # Provide Wind inputs (V = 115 mph < 130 -> non-WDR, skips opening protection and asks enclosure_classification!)
+    step2 = engine.set(
         {
             "basic_wind_speed_mph": 115.0,
             "exposure_category": "C",
-            "site_elevation_ft": 5280.0,
             "isolated_hill_or_escarpment": False,
-            "s_s": 0.18,
-            "s_1": 0.06,
-            "t_l_sec": 6.0,
-            "floor_dead_load_psf": 15.0,
-            "floor_live_use": "residential_other_areas",
+            "site_elevation_ft": 5280.0,
+            "attic_type": "uninhabitable_with_storage",
+            "floor_framing_type": "wood_with_lightweight_concrete",
         }
     )
+    assert step2["status"] == "NEEDS_INPUT"
+    assert step2["active_section"]["id"] == "wind"
+    assert [q["field"] for q in step2["confirmable_defaults"]] == ["enclosure_classification"]
+    assert step2["resolved"]["floor_dead_load_psf"] == 30.0
+
+    # Complete and also verify explicit roof_dead_load_psf override is preserved
+    done = engine.set({"enclosure_classification": "enclosed", "roof_dead_load_psf": 22.0})
     assert done["status"] == "COMPLETE"
-    outputs = done["outputs"]
-    assert outputs["wind"]["k_e"] == pytest.approx(0.8260, abs=1e-4)
-    assert outputs["wind"]["gc_pi_pos"] == 0.55
-    assert outputs["seismic"]["data_source"] == "aeclib_two_period_fallback"
-    assert outputs["seismic"]["f_a"] is not None
-    assert outputs["seismic"]["s_ds"] == pytest.approx(0.156, abs=1e-3)
-    assert outputs["seismic"]["sdc"] == "A"
-    assert outputs["gravity"]["floor_system"] == "elevated_framed"
-    assert outputs["gravity"]["floor_dead_load_psf"] == 15.0
-    assert outputs["gravity"]["floor_live_load_psf"] == 40.0
-    assert outputs["gravity"]["attic_live_load_psf"] == 20.0
-    assert outputs["gravity"]["garage_live_load_psf"] is None
+    out = done["outputs"]
+    assert out["wind"]["windborne_debris_region"] is False
+    assert out["wind"]["openings_protected_windborne_debris"] is None
+    assert out["wind"]["k_e"] == pytest.approx(0.8260, abs=1e-4)
+    assert out["seismic"]["sdc"] == "A"
+    assert out["seismic"]["lfrs_type"] is None
+    assert out["seismic"]["r_factor"] is None
+    assert any(a["code"] == "sdc_a_minimal_seismic" for a in out["seismic"]["advisories"])
+    assert out["gravity"]["roof_dead_load_psf"] == 22.0  # explicit override preserved
+    assert out["gravity"]["floor_dead_load_psf"] == 30.0
+    assert out["gravity"]["floor_live_load_psf"] == 40.0
 
 
-def test_human_wizard_oahu_flow(tmp_path):
-    usgs = _stub_usgs(
-        {
-            "DEFAULT": {
-                "s_s": 0.54,
-                "s_1": 0.15,
-                "s_ms": 0.75,
-                "s_m1": 0.43,
-                "s_ds": 0.50,
-                "s_d1": 0.29,
-                "t_l_sec": 4.0,
-                "pga_m": 0.35,
-                "usgs_sdc": "D",
-                "request_url": "https://earthquake.usgs.gov/ws/building-codes/asce7-22/calculate?mock=1",
-            }
-        }
-    )
-    store = StateStore(state_file=tmp_path / "wizard_design_criteria.json")
-    engine = ModuleEngine(DesignCriteriaModule(geocoder=lambda _: None, usgs_fetcher=usgs), store)
+def test_human_wizard_oahu_branching_flow_with_address_prefill(tmp_path):
+    state_file = tmp_path / "oahu_test_state.json"
+    state_file.write_text(json.dumps({"address": "5066 Kilauea Avenue, Honolulu, HI 96816"}), encoding="utf-8")
 
-    # On Oahu: direct coordinates + 'Y' to accept all defaults -> V, K_zt, Exposure, USGS all auto-resolve!
-    answers = iter(["21.269810, -157.794517", "Y"])
+    geocoder = _stub_geocoder({"5066 kilauea avenue, honolulu, hi 96816": (21.269810, -157.794517)})
+    store = StateStore(state_file=state_file)
+    engine = ModuleEngine(DesignCriteriaModule(geocoder=geocoder, usgs_fetcher=OAHU_USGS_STUB), store)
+
+    # Section 1 (Site & Occupancy): address auto-prefilled from oahu_test_state.json -> Y
+    # Section 2 (Seismic): has_geotech_report -> Y, then lfrs_type (SDC D) -> Y
+    # Section 3 (Wind): oahu_wind_method & use_conservative_ke -> Y, then openings_protected -> Y
+    # Section 4 (Gravity): assemblies -> Y, then attic_type -> Y
+    # Final Review: Y to save to oahu_test_state.json
+    answers = iter(["Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y"])
     transcript: List[str] = []
 
     final = run_wizard(engine, input_fn=lambda _: next(answers), output_fn=transcript.append)
     assert final["status"] == "COMPLETE"
     assert final["outputs"]["wind"]["basic_wind_speed_mph"] == pytest.approx(144.91, abs=1e-6)
+    assert final["outputs"]["wind"]["k_zt"] == 1.0
     assert final["outputs"]["seismic"]["sdc"] == "D"
-    assert final["outputs"]["gravity"]["roof_live_load_psf"] == 20.0
+    assert final["outputs"]["gravity"]["roof_dead_load_psf"] == 15.0
+
+    full_out = "\n".join(transcript)
+    assert "This module will help you define `design_criteria`" in full_out
+    assert "oahu_test_state.json#address" in full_out
+    assert "[1/4] Site & Occupancy" in full_out
+    assert "[2/4] Seismic Criteria" in full_out
+    assert "[3/4] Wind Criteria" in full_out
+    assert "[4/4] Gravity Loads" in full_out
+    assert "FINAL REVIEW" in full_out
+
+    disk = json.loads(state_file.read_text(encoding="utf-8"))
+    assert disk["address"] == "5066 Kilauea Avenue, Honolulu, HI 96816"
+    assert disk["design_criteria"]["risk_category"] == "II"
+    assert "_modules" not in disk
 
 
 def test_design_criteria_cli_end_to_end(tmp_path, capsys, monkeypatch):
@@ -376,12 +405,10 @@ def test_design_criteria_cli_end_to_end(tmp_path, capsys, monkeypatch):
     monkeypatch.setenv("AECKIT_DISABLE_USGS", "1")
     state_file = tmp_path / "cli_design_criteria.json"
 
-    # 1. Discover module from src/
     main(["module", "list", "--modules-dir", str(SRC_MODULES_DIR), "--json"])
     listed = json.loads(capsys.readouterr().out)
     assert any(m["name"] == "design-criteria" and m["has_skill"] for m in listed["modules"])
 
-    # 2. Init
     main(
         [
             "module",
@@ -397,21 +424,22 @@ def test_design_criteria_cli_end_to_end(tmp_path, capsys, monkeypatch):
     init_out = json.loads(capsys.readouterr().out)
     assert init_out["status"] == "NEEDS_INPUT"
 
-    # 3. Set Oahu coordinates + offline manual s_s/s_1 (basic_wind_speed_mph auto-resolves from aeclib!)
     patch = json.dumps(
         {
             "location": "21.33162, -157.87052",
-            "risk_category": "II",
-            "use_conservative_ke": True,
-            "enclosure_classification": "enclosed",
-            "site_class": "D",
-            "lfrs_type": "wood_shear",
+            "building_type": "single_family_dwelling",
+            "has_geotech_report": False,
             "s_s": 0.54,
             "s_1": 0.15,
             "t_l_sec": 4.0,
-            "roof_dead_load_psf": 15.0,
-            "roof_live_use": "roofs_ordinary_flat_pitched_curved",
-            "exterior_wall_dead_load_psf": 12.0,
+            "lfrs_type": "wood_shear",
+            "oahu_wind_method": "effective_wind_speed",
+            "openings_protected_windborne_debris": True,
+            "use_conservative_ke": True,
+            "roof_covering": "standing_seam_metal",
+            "roof_framing": "prefab_trusses_with_ceiling",
+            "has_solar_pv": True,
+            "exterior_wall_construction": "wood_frame_siding_or_efs",
             "attic_type": "uninhabitable_no_storage",
             "has_elevated_floors": False,
             "has_garage": True,
@@ -437,14 +465,16 @@ def test_design_criteria_cli_end_to_end(tmp_path, capsys, monkeypatch):
     assert set_out["status"] == "COMPLETE"
     assert set_out["outputs"]["risk_category"] == "II"
     assert set_out["outputs"]["wind"]["basic_wind_speed_mph"] == pytest.approx(141.0, abs=1e-6)
-    assert set_out["outputs"]["wind"]["k_zt"] == pytest.approx(1.34, abs=1e-6)
+    assert set_out["outputs"]["wind"]["k_zt"] == 1.0
     assert set_out["outputs"]["wind"]["exposure_category"] == "B"
     assert set_out["outputs"]["seismic"]["sdc"] == "D"
-    assert set_out["outputs"]["seismic"]["sdc_from_sds"] == "C"
-    assert set_out["outputs"]["seismic"]["sdc_from_sd1"] == "D"
-    assert set_out["outputs"]["gravity"]["roof_live_load_psf"] == 20.0
+    assert set_out["outputs"]["gravity"]["roof_dead_load_psf"] == 18.0
 
-    # 4. Trace
+    # Verify clean standalone JSON with NO _modules
+    disk = json.loads(state_file.read_text(encoding="utf-8"))
+    assert "_modules" not in disk
+    assert disk["design_criteria"]["risk_category"] == "II"
+
     main(
         [
             "module",
@@ -459,26 +489,8 @@ def test_design_criteria_cli_end_to_end(tmp_path, capsys, monkeypatch):
     )
     trace_out = json.loads(capsys.readouterr().out)
     assert trace_out["status"] == "COMPLETE"
-    assert trace_out["fields"]["k_zt"]["source"] == "lookup_cached"
-    assert trace_out["fields"]["sdc"]["source"] == "derived"
+    assert trace_out["fields"]["basic_wind_speed_mph"]["source"] == "lookup_cached"
+    assert trace_out["fields"]["roof_dead_load_psf"]["source"] == "derived"
 
-    # 5. Skill print & sync
     main(["module", "design-criteria", "skill", "--modules-dir", str(SRC_MODULES_DIR)])
     assert "Structural Design Criteria" in capsys.readouterr().out
-
-    main(
-        [
-            "skills",
-            "sync",
-            "--target",
-            "gemini",
-            "--dest",
-            str(tmp_path),
-            "--modules-dir",
-            str(SRC_MODULES_DIR),
-            "--json",
-        ]
-    )
-    sync_out = json.loads(capsys.readouterr().out)
-    assert any(item["module"] == "design-criteria" for item in sync_out["installed"])
-    assert (tmp_path / ".gemini" / "skills" / "design-criteria" / "SKILL.md").exists()

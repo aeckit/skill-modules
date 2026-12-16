@@ -3,6 +3,9 @@
 .claude/
 .cursor/
 
+# Local test scratch runs
+.runs/
+
 # Python
 __pycache__/
 *.py[cod]

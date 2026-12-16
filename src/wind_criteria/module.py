@@ -159,6 +159,7 @@ class WindCriteriaModule(SkillModule):
                 name="location",
                 field_type="string",
                 prompt="Project location (street address, city/state, or 'lat, lon')",
+                ssot_paths=("address", "location", "project.address"),
             ),
             FieldSpec(
                 name="latitude",

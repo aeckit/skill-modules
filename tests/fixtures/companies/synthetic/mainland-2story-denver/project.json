@@ -1,0 +1,93 @@
+{
+  "id": "mainland-2story-denver",
+  "name": "Synthetic Mainland 2-Story Denver Residence",
+  "stories": 2,
+  "floor_area_sf": 3400,
+  "roof_pitch": "6:12",
+  "design_criteria": {
+    "standard": "ASCE 7-22 / IBC 2024",
+    "location": "400 Sample Mile High Way, Denver, CO 80202",
+    "building_type": "single_family_dwelling",
+    "risk_category": "II",
+    "gravity": {
+      "standard": "IRC 2024 Sec. R301.4 / IBC 2024 Table 1607.1 / ASCE 7-22 Table C3.1-1a",
+      "roof_covering": "asphalt_shingle",
+      "roof_framing": "prefab_trusses_with_ceiling",
+      "has_solar_pv": false,
+      "roof_dead_load_psf": 16.0,
+      "roof_live_load_psf": 20.0,
+      "roof_live_use": "roofs_ordinary_flat_pitched_curved",
+      "roof_live_reduction_permitted": true,
+      "exterior_wall_construction": "wood_frame_siding_or_efs",
+      "exterior_wall_dead_load_psf": 12.0,
+      "attic_type": "uninhabitable_with_storage",
+      "attic_live_load_psf": 20.0,
+      "has_elevated_floors": true,
+      "floor_system": "elevated_framed",
+      "floor_framing_type": "wood_joist_or_truss",
+      "floor_dead_load_psf": 15.0,
+      "floor_live_load_psf": 40.0,
+      "floor_live_use": "residential_other_areas",
+      "has_garage": false,
+      "garage_live_load_psf": null,
+      "garage_concentrated_load_lbs": null
+    },
+    "wind": {
+      "standard": "ASCE 7-22 Chapter 26",
+      "basic_wind_speed_mph": 115.0,
+      "risk_category": "II",
+      "exposure_category": "C",
+      "site_elevation_ft": 5280.0,
+      "k_d": 0.85,
+      "k_e": 0.826,
+      "k_zt": 1.0,
+      "enclosure_classification": "partially_enclosed",
+      "gc_pi_pos": 0.55,
+      "gc_pi_neg": -0.55,
+      "windborne_debris_region": false,
+      "openings_protected_windborne_debris": null,
+      "oahu_wind_method": null,
+      "advisories": []
+    },
+    "seismic": {
+      "standard": "ASCE 7-22 Chapters 11 & 12",
+      "data_source": "aeclib_two_period_fallback",
+      "risk_category": "II",
+      "has_geotech_report": true,
+      "site_class": "C",
+      "effective_site_class": "C",
+      "importance_factor_ie": 1.0,
+      "s_s": 0.18,
+      "s_1": 0.06,
+      "f_a": 1.3,
+      "f_v": 1.5,
+      "s_ms": 0.234,
+      "s_m1": 0.09,
+      "s_ds": 0.156,
+      "s_d1": 0.06,
+      "t_l_sec": 6.0,
+      "pga_m": null,
+      "sdc": "A",
+      "sdc_from_sds": "A",
+      "sdc_from_sd1": "A",
+      "lfrs_type": null,
+      "r_factor": null,
+      "c_t": null,
+      "x_exponent": null,
+      "advisories": [
+        {
+          "code": "multi_period_spectrum_note",
+          "severity": "info",
+          "message": "Using two-period site factor estimate; enter direct design spectral accelerations from USGS multi-period geodata for final design."
+        },
+        {
+          "code": "sdc_a_minimal_seismic",
+          "severity": "info",
+          "message": "SDC A requires only ASCE 7-22 Section 1.4 structural integrity / minimum lateral force (1% dead load); full LFRS R-factor selection is exempt."
+        }
+      ]
+    },
+    "latitude": 39.7392,
+    "longitude": -104.9903
+  }
+}
