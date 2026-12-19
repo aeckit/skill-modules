@@ -10,7 +10,14 @@ from aeckit.cli import main
 from aeckit.runtime import ModuleEngine, StateStore, run_wizard
 from design_criteria import (
     DesignCriteriaModule,
+    ExteriorWallAssembly,
+    FloorFraming,
+    RoofCovering,
+    RoofFraming,
     build_usgs_asce7_22_url,
+    estimate_floor_dead_load,
+    estimate_roof_dead_load,
+    estimate_wall_dead_load,
     parse_usgs_asce7_22_payload,
 )
 
@@ -494,3 +501,26 @@ def test_design_criteria_cli_end_to_end(tmp_path, capsys, monkeypatch):
 
     main(["module", "design-criteria", "skill", "--modules-dir", str(SRC_MODULES_DIR)])
     assert "Structural Design Criteria" in capsys.readouterr().out
+
+
+def test_residential_assembly_dead_loads_compose_aeclib_materials():
+    roof = estimate_roof_dead_load(
+        RoofCovering.STANDING_SEAM_METAL,
+        RoofFraming.PREFAB_TRUSSES_WITH_CEILING,
+        has_solar_pv=True,
+    )
+    assert roof["psf"] == pytest.approx(18.0)
+    assert sum(c["psf"] for c in roof["components"]) == pytest.approx(18.0)
+    assert any("ASCE 7-22 Table C3.1-1a" in ref for ref in roof["code_refs"])
+
+    assert estimate_roof_dead_load("asphalt_shingle", "conventional_rafters_with_ceiling")["psf"] == pytest.approx(16.0)
+    assert estimate_roof_dead_load("membrane_flat", "exposed_rafters_vaulted", has_solar_pv=True)["psf"] == pytest.approx(17.0)
+    assert estimate_roof_dead_load("clay_or_concrete_tile", "exposed_rafters_vaulted")["psf"] == pytest.approx(20.0)
+
+    assert estimate_wall_dead_load(ExteriorWallAssembly.WOOD_FRAME_SIDING_OR_EFS)["psf"] == pytest.approx(12.0)
+    assert estimate_wall_dead_load(ExteriorWallAssembly.WOOD_FRAME_STUCCO)["psf"] == pytest.approx(18.0)
+    assert estimate_wall_dead_load(ExteriorWallAssembly.CMU_MASONRY)["psf"] == pytest.approx(55.0)
+
+    assert estimate_floor_dead_load(FloorFraming.WOOD_JOIST_OR_TRUSS)["psf"] == pytest.approx(15.0)
+    assert estimate_floor_dead_load(FloorFraming.WOOD_WITH_LIGHTWEIGHT_CONCRETE)["psf"] == pytest.approx(30.0)
+    assert estimate_floor_dead_load(FloorFraming.CONCRETE_SLAB)["psf"] == pytest.approx(75.0)

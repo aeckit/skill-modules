@@ -224,14 +224,14 @@
     "roof_dead_load_psf": {
       "value": 14.0,
       "source": "derived",
-      "ref": "aeclib.us.structural.dead_loads.calc_roof_dead_load",
-      "notes": "membrane_flat (4.0) + exposed_rafters_vaulted (10.0) [IRC 2024 Sec. R301.4; ASCE 7-22 Table C3.1-1a (Roofing membranes + insulation); IRC 2024 Sec. R301.4 / Table R802.4.1(1) (10 psf DL); ASCE 7-22 Table C3.1-1a]"
+      "ref": "aeclib.us.structural.dead_loads.sum_dead_loads",
+      "notes": "membrane_flat (4.0) + exposed_rafters_vaulted (10.0) [ASCE 7-22 Table C3.1-1a (Coverings: Single-ply sheet membrane); ASCE 7-22 Table C3.1-1a (Insulation: Fiberboard, per in.); IRC 2024 Sec. R301.4 (actual/misc allowance); ASCE 7-22 Table C3.1-1a (Coverings: Plywood, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Ceilings: Gypsum board, per 1/8 in.); IRC 2024 Sec. R301.4 (framing & insulation self-weight)]"
     },
     "exterior_wall_dead_load_psf": {
       "value": 18.0,
       "source": "derived",
-      "ref": "aeclib.us.structural.dead_loads.calc_wall_dead_load",
-      "notes": "wood_frame_stucco [IRC 2024 Sec. R301.4 / Ch. 6; ASCE 7-22 Table C3.1-1a (Exterior stud walls w/ stucco)]"
+      "ref": "aeclib.us.structural.dead_loads.sum_dead_loads",
+      "notes": "wood_frame_stucco [ASCE 7-22 Table C3.1-1a (Frame partitions: Wood studs 2x4, unplastered); ASCE 7-22 Table C3.1-1a (Coverings: Plywood, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Ceilings: Gypsum board, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Coverings: Cement plaster / stucco on lath); IRC 2024 Sec. R301.4 (actual/misc allowance)]"
     },
     "attic_type": {
       "value": "none",
@@ -411,21 +411,21 @@
       "step": "gravity_assemblies",
       "parameter": "roof_dead_load_psf",
       "value": 14.0,
-      "code_ref": "aeclib.us.structural.dead_loads.calc_roof_dead_load",
+      "code_ref": "aeclib.us.structural.dead_loads.sum_dead_loads",
       "equation": "",
       "unit": "psf",
       "source": "derived",
-      "note": "membrane_flat (4.0) + exposed_rafters_vaulted (10.0) [IRC 2024 Sec. R301.4; ASCE 7-22 Table C3.1-1a (Roofing membranes + insulation); IRC 2024 Sec. R301.4 / Table R802.4.1(1) (10 psf DL); ASCE 7-22 Table C3.1-1a]"
+      "note": "membrane_flat (4.0) + exposed_rafters_vaulted (10.0) [ASCE 7-22 Table C3.1-1a (Coverings: Single-ply sheet membrane); ASCE 7-22 Table C3.1-1a (Insulation: Fiberboard, per in.); IRC 2024 Sec. R301.4 (actual/misc allowance); ASCE 7-22 Table C3.1-1a (Coverings: Plywood, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Ceilings: Gypsum board, per 1/8 in.); IRC 2024 Sec. R301.4 (framing & insulation self-weight)]"
     },
     {
       "step": "gravity_assemblies",
       "parameter": "exterior_wall_dead_load_psf",
       "value": 18.0,
-      "code_ref": "aeclib.us.structural.dead_loads.calc_wall_dead_load",
+      "code_ref": "aeclib.us.structural.dead_loads.sum_dead_loads",
       "equation": "",
       "unit": "psf",
       "source": "derived",
-      "note": "wood_frame_stucco [IRC 2024 Sec. R301.4 / Ch. 6; ASCE 7-22 Table C3.1-1a (Exterior stud walls w/ stucco)]"
+      "note": "wood_frame_stucco [ASCE 7-22 Table C3.1-1a (Frame partitions: Wood studs 2x4, unplastered); ASCE 7-22 Table C3.1-1a (Coverings: Plywood, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Ceilings: Gypsum board, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Coverings: Cement plaster / stucco on lath); IRC 2024 Sec. R301.4 (actual/misc allowance)]"
     }
   ],
   "outputs": null,

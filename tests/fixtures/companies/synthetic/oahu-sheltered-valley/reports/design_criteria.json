@@ -254,14 +254,14 @@
     "roof_dead_load_psf": {
       "value": 15.0,
       "source": "derived",
-      "ref": "aeclib.us.structural.dead_loads.calc_roof_dead_load",
-      "notes": "standing_seam_metal (2.0) + prefab_trusses_with_ceiling (13.0) [IRC 2024 Sec. R301.4; ASCE 7-22 Table C3.1-1a (Metal roof deck/covering); IRC 2024 Sec. R301.4 / Ch. 8; ASCE 7-22 Table C3.1-1a (Ceilings & Roof Framing)]"
+      "ref": "aeclib.us.structural.dead_loads.sum_dead_loads",
+      "notes": "standing_seam_metal (2.0) + prefab_trusses_with_ceiling (13.0) [ASCE 7-22 Table C3.1-1a (Coverings: Metal sheet / deck); ASCE 7-22 Table C3.1-1a (Coverings: Plywood, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Ceilings: Gypsum board, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Ceilings: Mechanical duct allowance); IRC 2024 Sec. R301.4 (truss & insulation self-weight)]"
     },
     "exterior_wall_dead_load_psf": {
       "value": 12.0,
       "source": "derived",
-      "ref": "aeclib.us.structural.dead_loads.calc_wall_dead_load",
-      "notes": "wood_frame_siding_or_efs [IRC 2024 Sec. R301.4 / Ch. 6; ASCE 7-22 Table C3.1-1a (Exterior stud walls w/ siding)]"
+      "ref": "aeclib.us.structural.dead_loads.sum_dead_loads",
+      "notes": "wood_frame_siding_or_efs [ASCE 7-22 Table C3.1-1a (Frame walls: Exterior stud walls w/ gyp, insulation & siding); IRC 2024 Sec. R301.4 (actual/misc allowance)]"
     },
     "k_d": {
       "value": 0.85,
@@ -500,21 +500,21 @@
       "step": "gravity_assemblies",
       "parameter": "roof_dead_load_psf",
       "value": 15.0,
-      "code_ref": "aeclib.us.structural.dead_loads.calc_roof_dead_load",
+      "code_ref": "aeclib.us.structural.dead_loads.sum_dead_loads",
       "equation": "",
       "unit": "psf",
       "source": "derived",
-      "note": "standing_seam_metal (2.0) + prefab_trusses_with_ceiling (13.0) [IRC 2024 Sec. R301.4; ASCE 7-22 Table C3.1-1a (Metal roof deck/covering); IRC 2024 Sec. R301.4 / Ch. 8; ASCE 7-22 Table C3.1-1a (Ceilings & Roof Framing)]"
+      "note": "standing_seam_metal (2.0) + prefab_trusses_with_ceiling (13.0) [ASCE 7-22 Table C3.1-1a (Coverings: Metal sheet / deck); ASCE 7-22 Table C3.1-1a (Coverings: Plywood, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Ceilings: Gypsum board, per 1/8 in.); ASCE 7-22 Table C3.1-1a (Ceilings: Mechanical duct allowance); IRC 2024 Sec. R301.4 (truss & insulation self-weight)]"
     },
     {
       "step": "gravity_assemblies",
       "parameter": "exterior_wall_dead_load_psf",
       "value": 12.0,
-      "code_ref": "aeclib.us.structural.dead_loads.calc_wall_dead_load",
+      "code_ref": "aeclib.us.structural.dead_loads.sum_dead_loads",
       "equation": "",
       "unit": "psf",
       "source": "derived",
-      "note": "wood_frame_siding_or_efs [IRC 2024 Sec. R301.4 / Ch. 6; ASCE 7-22 Table C3.1-1a (Exterior stud walls w/ siding)]"
+      "note": "wood_frame_siding_or_efs [ASCE 7-22 Table C3.1-1a (Frame walls: Exterior stud walls w/ gyp, insulation & siding); IRC 2024 Sec. R301.4 (actual/misc allowance)]"
     },
     {
       "step": "finalize_design_criteria",

@@ -14,19 +14,6 @@ from aeckit.runtime import (
     TraceEntry,
 )
 from aeclib.us.structural.constants import AsceEdition
-from aeclib.us.structural.dead_loads import (
-    DEFAULT_EXTERIOR_WALL_ASSEMBLY,
-    DEFAULT_FLOOR_FRAMING,
-    DEFAULT_ROOF_COVERING,
-    DEFAULT_ROOF_FRAMING,
-    ExteriorWallAssembly,
-    FloorFraming,
-    RoofCovering,
-    RoofFraming,
-    calc_floor_dead_load,
-    calc_roof_dead_load,
-    calc_wall_dead_load,
-)
 from aeclib.us.structural.live_loads import LiveLoadUse, get_minimum_live_load
 from aeclib.us.structural.seismic import (
     DEFAULT_LFRS_TYPE,
@@ -69,6 +56,41 @@ except ImportError:  # pragma: no cover - fallback when loaded standalone via --
     _usgs_spec.loader.exec_module(_usgs_mod)
     UsgsFetcher = _usgs_mod.UsgsFetcher  # type: ignore[misc]
     fetch_usgs_seismic_design = _usgs_mod.fetch_usgs_seismic_design
+
+try:
+    from design_criteria.assemblies import (
+        DEFAULT_EXTERIOR_WALL_ASSEMBLY,
+        DEFAULT_FLOOR_FRAMING,
+        DEFAULT_ROOF_COVERING,
+        DEFAULT_ROOF_FRAMING,
+        ExteriorWallAssembly,
+        FloorFraming,
+        RoofCovering,
+        RoofFraming,
+        estimate_floor_dead_load,
+        estimate_roof_dead_load,
+        estimate_wall_dead_load,
+    )
+except ImportError:  # pragma: no cover - fallback when loaded standalone via --modules-dir
+    import importlib.util as _importlib_util
+
+    _asm_spec = _importlib_util.spec_from_file_location(
+        "_design_criteria_assemblies", Path(__file__).parent / "assemblies.py"
+    )
+    assert _asm_spec is not None and _asm_spec.loader is not None
+    _asm_mod = _importlib_util.module_from_spec(_asm_spec)
+    _asm_spec.loader.exec_module(_asm_mod)
+    DEFAULT_EXTERIOR_WALL_ASSEMBLY = _asm_mod.DEFAULT_EXTERIOR_WALL_ASSEMBLY
+    DEFAULT_FLOOR_FRAMING = _asm_mod.DEFAULT_FLOOR_FRAMING
+    DEFAULT_ROOF_COVERING = _asm_mod.DEFAULT_ROOF_COVERING
+    DEFAULT_ROOF_FRAMING = _asm_mod.DEFAULT_ROOF_FRAMING
+    ExteriorWallAssembly = _asm_mod.ExteriorWallAssembly
+    FloorFraming = _asm_mod.FloorFraming
+    RoofCovering = _asm_mod.RoofCovering
+    RoofFraming = _asm_mod.RoofFraming
+    estimate_floor_dead_load = _asm_mod.estimate_floor_dead_load
+    estimate_roof_dead_load = _asm_mod.estimate_roof_dead_load
+    estimate_wall_dead_load = _asm_mod.estimate_wall_dead_load
 
 # Branch 1: Building occupancy / use -> Risk Category & default live-load categories
 BUILDING_TYPE_PRESETS: Dict[str, Dict[str, Any]] = {
@@ -1091,7 +1113,7 @@ class DesignCriteriaModule(SkillModule):
         resolved_fields: Dict[str, ProvenanceField] = {}
         trace_entries: List[TraceEntry] = []
 
-        roof_res = calc_roof_dead_load(
+        roof_res = estimate_roof_dead_load(
             roof_covering=covering,
             roof_framing=framing,
             has_solar_pv=has_solar,
@@ -1107,7 +1129,7 @@ class DesignCriteriaModule(SkillModule):
             resolved_fields["roof_dead_load_psf"] = ProvenanceField(
                 value=roof_dl,
                 source="derived",
-                ref="aeclib.us.structural.dead_loads.calc_roof_dead_load",
+                ref="aeclib.us.structural.dead_loads.sum_dead_loads",
                 notes=roof_note,
             )
             trace_entries.append(
@@ -1116,20 +1138,20 @@ class DesignCriteriaModule(SkillModule):
                     parameter="roof_dead_load_psf",
                     value=roof_dl,
                     unit="psf",
-                    code_ref="aeclib.us.structural.dead_loads.calc_roof_dead_load",
+                    code_ref="aeclib.us.structural.dead_loads.sum_dead_loads",
                     source="derived",
                     note=roof_note,
                 )
             )
 
-        wall_res = calc_wall_dead_load(wall_type)
+        wall_res = estimate_wall_dead_load(wall_type)
         wall_dl = float(wall_res["psf"])
         wall_note = f"{wall_type} [{'; '.join(wall_res['code_refs'])}]"
         if state.get("exterior_wall_dead_load_psf") is None:
             resolved_fields["exterior_wall_dead_load_psf"] = ProvenanceField(
                 value=wall_dl,
                 source="derived",
-                ref="aeclib.us.structural.dead_loads.calc_wall_dead_load",
+                ref="aeclib.us.structural.dead_loads.sum_dead_loads",
                 notes=wall_note,
             )
             trace_entries.append(
@@ -1138,7 +1160,7 @@ class DesignCriteriaModule(SkillModule):
                     parameter="exterior_wall_dead_load_psf",
                     value=wall_dl,
                     unit="psf",
-                    code_ref="aeclib.us.structural.dead_loads.calc_wall_dead_load",
+                    code_ref="aeclib.us.structural.dead_loads.sum_dead_loads",
                     source="derived",
                     note=wall_note,
                 )
@@ -1158,7 +1180,7 @@ class DesignCriteriaModule(SkillModule):
         if state.get("floor_dead_load_psf") is not None:
             return ResolverResult()
         floor_type = str(state["floor_framing_type"])
-        floor_res = calc_floor_dead_load(floor_type)
+        floor_res = estimate_floor_dead_load(floor_type)
         floor_dl = float(floor_res["psf"])
         floor_note = f"{floor_type} [{'; '.join(floor_res['code_refs'])}]"
         return ResolverResult(
@@ -1166,7 +1188,7 @@ class DesignCriteriaModule(SkillModule):
                 "floor_dead_load_psf": ProvenanceField(
                     value=floor_dl,
                     source="derived",
-                    ref="aeclib.us.structural.dead_loads.calc_floor_dead_load",
+                    ref="aeclib.us.structural.dead_loads.sum_dead_loads",
                     notes=floor_note,
                 )
             },
@@ -1176,7 +1198,7 @@ class DesignCriteriaModule(SkillModule):
                     parameter="floor_dead_load_psf",
                     value=floor_dl,
                     unit="psf",
-                    code_ref="aeclib.us.structural.dead_loads.calc_floor_dead_load",
+                    code_ref="aeclib.us.structural.dead_loads.sum_dead_loads",
                     source="derived",
                     note=floor_note,
                 )
