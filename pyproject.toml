@@ -15,6 +15,7 @@ requires-python = ">=3.9"
 dependencies = [
     "aeckit-cli>=0.1.0",
     "aeclib>=0.3.0",
+    "aeclib-schema>=0.1.0",
 ]
 
 [project.optional-dependencies]

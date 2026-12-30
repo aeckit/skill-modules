@@ -1,4 +1,4 @@
-"""Headless subprocess bridge to @aeclib/viz-engine CLI (no local server required)."""
+"""Headless subprocess bridge to @aeclib/aecviz CLI (no local server required)."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ from typing import Dict, List, Optional, Sequence
 
 def discover_viz_cli(explicit_cli_path: Optional[str] = None) -> List[str]:
     """
-    Locate the @aeclib/viz-engine headless CLI command.
+    Locate the @aeclib/aecviz headless CLI command.
 
     Resolution order:
       1. explicit_cli_path argument
       2. AECLIB_VIZ_CLI environment variable
-      3. `aeclib-viz` binary on PATH
-      4. Sibling workspace checkout `.../aeclib-org/viz-engine/dist/cli.js`
+      3. Sibling workspace checkout `.../aeclib-org/aecviz/dist/cli.js` (or legacy `viz-engine`)
+      4. `aeclib-viz` binary on PATH
     """
     candidates: List[Path] = []
     if explicit_cli_path:
@@ -53,8 +53,8 @@ def discover_viz_cli(explicit_cli_path: Optional[str] = None) -> List[str]:
         return [global_bin]
 
     raise FileNotFoundError(
-        "Could not locate @aeclib/viz-engine CLI. Build aeclib-org/viz-engine (`npm run build`), "
-        "install `aeclib-viz` on PATH, or set AECLIB_VIZ_CLI=/path/to/viz-engine/dist/cli.js."
+        "Could not locate @aeclib/aecviz CLI. Build aeclib-org/aecviz (`npm run build`), "
+        "install `aeclib-viz` on PATH, or set AECLIB_VIZ_CLI=/path/to/aecviz/dist/cli.js."
     )
 
 
